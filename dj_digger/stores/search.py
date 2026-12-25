@@ -9,13 +9,14 @@ from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
-from ..cart_models import SecurityChallengeBlocked
+from ..cart_models import SecurityChallengeBlocked, UnsafeMatch
 from ..http import USER_AGENT
-from ..store_match import Candidate
+from ..store_match import Candidate, _normalise, split_version
 from ..store_parse import products_from_html
 from ..store_urls import is_store_url
 from ..webext.page import PageTimeout
-from .beatport import ADD_LABEL, ROWS
+from .bandcamp import SEARCH_FIELD, SEARCH_RESULTS
+from .beatport import ADD_LABEL, ROWS, landed_url
 
 PAGES = {"beatport": "https://www.beatport.com/search/tracks",
          "bandcamp": "https://bandcamp.com/search"}
@@ -38,6 +39,31 @@ def product_url(store, url):
     if len(url) > 1024 or not re.fullmatch(pattern, url):
         raise ValueError
     return url.rstrip("/")
+
+
+def _found_url(store, url, title, query):
+    """The product's address. A label's Bandcamp on its own domain forwards to its bandcamp.com one, which is asked
+    for only when the query names the title."""
+    try:
+        return product_url(store, url)
+    except ValueError:
+        if (store != "bandcamp" or urlsplit(url).scheme != "https"
+                or not set(_normalise(split_version(title)[0]).split()) <= set(_normalise(query).split())):
+            raise
+        return product_url(store, landed_url(url))
+
+
+def _readable(read, rows):
+    """Every row that can be read. One odd row does not hide the rest, but when none can, the page has changed."""
+    items = []
+    for row in rows:
+        try:
+            items.append(read(row))
+        except ValueError:
+            continue
+    if rows and not items:
+        raise ValueError
+    return items
 
 
 def artwork_url(url):
@@ -93,7 +119,7 @@ def artwork_bytes(url: str) -> bytes:
         return b""
 
 
-def _candidate(store, row):
+def _candidate(store, row, query):
     if store == "beatport":
         links = row.select('a[href^="/track/"], a[href^="https://www.beatport.com/track/"]')
         if len(links) != 1:
@@ -130,7 +156,7 @@ def _candidate(store, row):
         if not stamp:
             raise ValueError
         duration = (int(stamp[1]) * 60 + int(stamp[2])) * 1000
-    return Candidate(store, product_url(store, url), title, artist, version, duration,
+    return Candidate(store, _found_url(store, url, title, query), title, artist, version, duration,
                      row.get("data-isrc", ""), artwork)
 
 
@@ -157,13 +183,13 @@ def _suggestions(page, query, cancel):
     _document(page)
     if response.status != 200:
         raise ValueError
-    field = page.get_by_placeholder("Search for artist, album, or track").first
+    field = page.get_by_placeholder(SEARCH_FIELD).first
     try:
         field.wait_for(timeout=5000)  # the page can draw its search box a moment after it loads
     except PageTimeout:
         _document(page)
         return None  # No query sent. Use the regular search route.
-    anchors = page.locator('a[href*="from=search"][href*="bandcamp.com/"]')
+    anchors = page.locator(SEARCH_RESULTS)
     if anchors.count() or cancel.is_set():
         raise ValueError
     field.fill(query, timeout=3000)
@@ -176,27 +202,24 @@ def _suggestions(page, query, cancel):
     if page.url != home or field.input_value(timeout=1000) != query:
         raise ValueError
     if not anchors.count():
-        return [], False  # Nothing shown can also mean that the suggestions did not load.
+        # Nothing shown can also mean that the suggestions did not load, unless the list says so itself.
+        return [], page.locator(".no-results").count() > 0
     if not anchors.first.is_visible():
         raise ValueError
     rows = anchors.all_texts_and_attrs(["href"], limit=41)
     if not 0 < len(rows) <= 40:
         raise ValueError
-    items = []
-    for row in rows:
-        href = row["attrs"]["href"] or ""
-        url = urlsplit(href)
-        if not url.path.startswith("/track/"):
-            continue
-        if not parse_qs(url.query).get("from", [""])[0].startswith("search"):
-            raise ValueError
-        link = product_url("bandcamp", url._replace(query="", fragment="").geturl())
+
+    def candidate(row):
+        url = urlsplit(row["attrs"]["href"])._replace(query="", fragment="").geturl()
         lines = [text.strip() for text in row["text"].splitlines() if text.strip()]
         if not lines:
             raise ValueError
         artist = next((line[3:].strip() for line in lines[1:] if line.lower().startswith("by ")), "")
-        items.append(Candidate("bandcamp", link, lines[0], artist))
-    return items, True
+        return Candidate("bandcamp", _found_url("bandcamp", url, lines[0], query), lines[0], artist)
+
+    return _readable(candidate, [row for row in rows if urlsplit(
+        row["attrs"]["href"] or "").path.startswith("/track/")]), True
 
 
 def read_products(page, store, url, cancel):
@@ -210,6 +233,7 @@ def read_products(page, store, url, cancel):
     if response.status != 200 or not is_store_url(page.url, store):
         raise ValueError
     found = {}
+    band = ""
     if store == "bandcamp":
         host = urlsplit(page.url).hostname
         band = soup.select_one("#band-name-location .title")
@@ -227,13 +251,15 @@ def read_products(page, store, url, cancel):
         products = products_from_html(page.content(), page.url, store)
     except SecurityChallengeBlocked:
         raise Blocked from None
+    except UnsafeMatch as exc:
+        raise ValueError from exc  # a page that contradicts itself says nothing about this track
     for product in products:
         found[urlsplit(product.url).path] = Candidate(
             store, product.url, product.title, product.artist, product.mix, product.duration or 0)
     items = []
     for item in found.values():
         try:
-            items.append(replace(item, url=product_url(store, item.url.split("?")[0].split("#")[0])))
+            items.append(replace(item, seller=band, url=product_url(store, item.url.split("?")[0].split("#")[0])))
         except ValueError:
             continue
     return items
@@ -277,4 +303,4 @@ def read_page(page, store, query, cancel):
         return [], True
     if not 0 < len(rows) <= 100 or empty:
         raise ValueError
-    return [_candidate(store, row) for row in rows], True
+    return _readable(lambda row: _candidate(store, row, query), rows), True

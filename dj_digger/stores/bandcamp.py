@@ -297,20 +297,21 @@ async def _bandcamp_dom_products(page: Any) -> list[StoreProduct]:
     return list(products.values())
 
 
+# The search box of Bandcamp's home page, before and after its 2026 redesign, and the suggestions under it.
+SEARCH_FIELD = re.compile("search (?:for artist|and discover)", re.IGNORECASE)
+SEARCH_RESULTS = 'a[href*="search_item_id"]'
+
+
 async def _bandcamp_search_candidates_async(
     page: Any, track: Track, cancel: asyncio.Event
 ) -> tuple[list[StoreProduct], list[str]]:
     """Use Bandcamp's visible autocomplete without entering its CAPTCHA search page."""
 
     _async_cancelled(cancel)
-    search = await _first_visible_match_async(
-        page.get_by_placeholder("Search for artist, album, or track")
-    )
+    search = await _first_visible_match_async(page.get_by_placeholder(SEARCH_FIELD))
     if search is None:
         await _navigate_async(page, STORE_HOME["bandcamp"], "bandcamp")
-        search = await _first_visible_match_async(
-            page.get_by_placeholder("Search for artist, album, or track")
-        )
+        search = await _first_visible_match_async(page.get_by_placeholder(SEARCH_FIELD))
     if search is None:
         return [], []
     query = clean_title(track.title, track.artist, track.label_name)[:200]
@@ -318,7 +319,7 @@ async def _bandcamp_search_candidates_async(
         await search.fill(query)
     except Exception:
         return [], []
-    anchors = page.locator('a[href*="from=search"][href*="bandcamp.com/"]')
+    anchors = page.locator(SEARCH_RESULTS)
 
     async def suggestions_shown() -> bool:
         _async_cancelled(cancel)
@@ -881,7 +882,8 @@ async def _resolve_cart_item_async(
         saved = [c for c in track.automatic_products if c.store == store and c.url == source_url]
         # The search read the length on this page; a page that no longer states it proves the rest.
         length = chosen.duration or next((c.duration for c in saved), 0)
-        actual = Candidate(store, chosen.url, chosen.title, chosen.artist, chosen.mix, length)
+        actual = Candidate(store, chosen.url, chosen.title, chosen.artist, chosen.mix, length,
+                           seller=next((c.seller for c in saved), ""))
         if match_search(track, saved)[0] != "certain" or match_search(track, [actual])[0] != "certain":
             raise UnsafeMatch("Store product ID or identity changed before Add")
     quote = await _quote_async(page, store, chosen)

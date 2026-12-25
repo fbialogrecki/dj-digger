@@ -7,7 +7,13 @@ import pytest
 
 from dj_digger.cart_models import ProductUnavailable, StoreProduct, UnsafeMatch
 from dj_digger.models import Track
-from dj_digger.store_match import Candidate, clean_title, match_release_product, match_search
+from dj_digger.store_match import (
+    Candidate,
+    clean_title,
+    match_release_product,
+    match_search,
+    split_version,
+)
 
 
 def test_labelled_search_corpus():
@@ -23,7 +29,7 @@ def test_labelled_search_corpus():
             assert status == row["expected"], row
             assert choices == (() if status == "none" else (item,))
             counts[status] += 1
-    assert counts == {"certain": 24, "choose": 51, "none": 33}
+    assert counts == {"certain": 33, "choose": 42, "none": 33}
 
 
 def test_duplicates_conflicting_versions_and_preference():
@@ -31,10 +37,12 @@ def test_duplicates_conflicting_versions_and_preference():
     a, b = [Candidate("beatport", f"https://www.beatport.com/track/orbit/{i}", "Orbit",
                       "Supra", version, 300000) for i, version in enumerate(["Original Mix", "Extended Mix"], 1)]
     assert match_search(track, [a, b]) == ("choose", (b, a))
-    assert match_search(track, [b, a], "original") == ("choose", (a, b))
+    # The title does not say which version it is, so the preferred one next to it leaves the choice to a person.
+    assert match_search(track, [b, a], "original") == ("certain", (a,))
+    assert match_search(track, [a]) == ("certain", (a,))
     track.version = "Original"
     assert match_search(track, [a, b]) == ("certain", (a,))
-    assert match_search(track, [a, a])[0] == "choose"
+    assert match_search(track, [a, replace(a, url=f"{a.url}9")]) == ("certain", (a,))
     track.title = "Orbit (Club Edit)"
     assert match_search(track, [a])[0] != "certain"
 
@@ -148,16 +156,66 @@ def test_the_same_recording_is_certain_however_it_is_credited(title, uploader, i
     ("Supra - Orbit (Kira Remix)", found("Orbit (Kira Extended Remix)", "Supra"), "none"),
     ("Supra - Orbit", found("Orbit (Kira Remix)", "Supra"), "none"),
     ("Supra - Orbit (Original Mix)", found("Orbit (Original Mix)", "Mona"), "none"),
-    ("Supra - Orbit", found("Orbit", "Supra"), "choose"),
-    ("Supra - Orbit", found("Orbit (Original Mix)", "Supra"), "choose"),
-    ("Supra - Orbit (Original Mix)", found("Orbit", "Supra"), "choose"),
+    ("Supra - Orbit", found("Orbit (Club Mix)", "Supra"), "choose"),
+    ("Supra - Orbit", found("Orbit", "Supra", length=296000), "choose"),
+    ("Supra - Orbit (Original Mix)", found("Orbit", "Supra", length=296000), "choose"),
     ("Supra - Orbit (Part 1) (Original Mix)", found("Orbit (Part 2) (Original Mix)", "Supra"), "choose"),
-    ("Supra & Kira - Orbit (Original Mix)", found("Orbit (Original Mix)", "Supra"), "choose"),
     ("Supra - Orbit (Original Mix) [Unknown Words]", found("Orbit (Original Mix)", "Supra"), "choose"),
 ])
 def test_another_version_is_never_certain(title, item, status):
     track = Track(title, "", artist="Night Label", duration=300000)
     assert match_search(track, [item])[0] == status
+
+
+def shop(address, credit="Supra", title="Orbit", **fields):
+    return Candidate("bandcamp", f"https://{address}.bandcamp.com/track/orbit", title, credit, duration=301000, **fields)
+
+
+@pytest.mark.parametrize(("item", "status"), [
+    (shop("supra"), "certain"), (shop("supra-official"), "certain"), (shop("supra303"), "certain"),
+    (shop("nightlabel"), "certain"), (shop("nightrecordslabel"), "certain"),
+    (shop("blog"), "certain"), (shop("sprx", seller="Supra"), "certain"), (shop("sprx", seller="Night Label"), "certain"),
+    # Whoever sells it typed the credit, so it proves nothing by itself.
+    (shop("sprx"), "choose"), (shop("supraedits"), "choose"), (shop("nightlife"), "choose"),
+    (shop("sprx", seller="Best Of Techno"), "choose"),
+    # The title names Supra, so the same title by somebody else can be another track.
+    (shop("nightlabel", "Mona"), "choose"), (shop("supra", "Mona"), "none"),
+])
+def test_a_bandcamp_page_is_proven_by_its_address_or_name_never_by_the_credit(item, status):
+    track = Track("Supra - Orbit", "", artist="Blog", label_name="Night Label", duration=300000)
+    assert match_search(track, [item])[0] == status
+
+
+def test_an_upload_or_a_release_can_name_the_artist_the_store_credits():
+    upload = Track("Orbit", "", artist="Night Label", duration=300000)
+    assert match_search(upload, [shop("nightlabel", "Mona")])[0] == "certain"
+    row = Candidate("beatport", "https://www.beatport.com/track/orbit/1", "Orbit", "Mona, Kira", "Original Mix", 300000)
+    assert match_search(upload, [row])[0] != "certain"
+    assert match_search(replace(upload, release_artist="Kira & Mona"), [row])[0] == "certain"
+
+
+def test_two_sellers_are_for_a_person_and_one_that_lists_the_track_twice_is_not():
+    track = Track("Supra - Orbit", "", artist="Night Label", duration=300000)
+    ours, theirs = shop("supra"), shop("nightlabel")
+    assert match_search(track, [ours, theirs]) == ("choose", (ours, theirs))
+    assert match_search(track, [ours, replace(ours, url=f"{ours.url}-2")]) == ("certain", (ours,))
+
+
+def test_the_same_isrc_and_length_are_enough_and_another_isrc_says_nothing():
+    code, other = "GBABC1234567", "USA1B2300060"
+    track = Track("Orbit", "", artist="Supra", duration=300000, isrc=code)
+    item = Candidate("beatport", "https://www.beatport.com/track/orbit/1", "Orbit", "Supra", "Original Mix", 301000, other)
+    assert match_search(track, [item])[0] == "certain"
+    renamed = replace(item, title="Orbit 2.0", artist="S.P.R.", isrc=code)
+    assert match_search(track, [renamed])[0] == "certain"
+    assert match_search(track, [replace(renamed, duration=0)])[0] == "choose"
+    assert match_search(track, [replace(renamed, version="Kira Remix")])[0] == "none"
+
+
+def test_brackets_name_the_version_before_a_dash_does():
+    assert split_version("Culture - Orbit (Kira Bootleg)") == ("Culture - Orbit", "kira bootleg")
+    assert split_version("Orbit - Kira Remix") == ("Orbit", "kira remix")
+    assert split_version("Orbit - Kira Remix (Part 1)") == ("Orbit", "kira remix (part 1)")
 
 
 def test_a_playlist_file_without_lengths_still_needs_the_length_of_the_product():

@@ -630,6 +630,7 @@ class Candidate:
     duration: int = 0  # milliseconds, like Track
     isrc: str = ""
     artwork: str = ""
+    seller: str = ""  # the name of the Bandcamp page that sells it, known once the page was read
 
 
 def search_credit(track: Track) -> tuple[str, str]:
@@ -663,11 +664,12 @@ def split_version(title: str) -> tuple[str, str]:
     base, kind = _mix_title(title)
     if kind:
         return base, kind
-    suffix = re.fullmatch(r"(.+?)\s*(?:\(([^()]+)\)|\[([^\[\]]+)\]|\s+[-–—]\s+(.+))", title)
-    if suffix:
-        tail = next(value for value in suffix.groups()[1:] if value)
-        if _version_tokens(tail) or re.search(r"\b(mix|version|live)\b", tail, re.I):
-            return suffix[1], _credit(tail)
+    # The brackets first: in "Artist - Title (Kira Remix)" the dash belongs to the artist.
+    for pattern in (r"(.+?)\s*(?:\(([^()]+)\)|\[([^\[\]]+)\])", r"(.+?)\s+[-–—]\s+(.+)"):
+        if suffix := re.fullmatch(pattern, title):
+            tail = next(value for value in suffix.groups()[1:] if value)
+            if _version_tokens(tail) or re.search(r"\b(mix|version|live)\b", tail, re.I):
+                return suffix[1], _credit(tail)
     return title, ""
 
 
@@ -686,6 +688,7 @@ def _isrc(value):
 
 
 DURATION_SLACK = 5000
+PLAIN_SLACK = 2500  # a title that names no version has only its length to tell a cut from the full track
 _GENERIC_VERSION = {word for phrase in VERSION_PHRASES for word in phrase.split()} - {
     "remix", "bootleg", "flip", "rework", "refix", "mashup"}
 
@@ -699,8 +702,34 @@ def _guests(base: str) -> tuple[str, frozenset[str]]:
     return title, frozenset({guests} if guests else ())
 
 
-def same_length(track: Track, item: Candidate | StoreProduct) -> bool:
-    return bool(track.duration and item.duration and abs(track.duration - item.duration) <= DURATION_SLACK)
+def same_length(track: Track, item: Candidate | StoreProduct, slack: int = DURATION_SLACK) -> bool:
+    return bool(track.duration and item.duration and abs(track.duration - item.duration) <= slack)
+
+
+def owner(value: str) -> str:
+    """Neoacid Records, NEOACID and neoacidrecords.bandcamp.com are one label."""
+
+    name = _normalise(value).replace(" ", "")
+    return re.sub(r"(?:records?|recordings?|rec|musi[ck]|tracks|label|official|digital)+$", "", name) or name
+
+
+def page_owners(item: Candidate) -> set[str]:
+    """Whose Bandcamp page sells it, by its address and its name. The artist a product credits proves nothing: anyone
+    can type one."""
+
+    if item.store != "bandcamp":
+        return set()
+    address = (urlparse(item.url).hostname or "").split(".")[0].replace("-", " ")
+    # A taken address often gets a number: ineed1, excape303.
+    return {owner(address), owner(address.rstrip("0123456789")), owner(item.seller)} - {""}
+
+
+def _sellers(track: Track, artist: str) -> set[str]:
+    """Who may sell this track on a page of their own: its uploader, its label and everyone its credits name."""
+
+    credits = (artist, track.release_artist or "")
+    return {owner(name) for name in (track.artist, track.label_name, *credits, *(
+        one for credit in credits for one in _artists(credit)))} - {""}
 
 
 def _other_readings(track: Track):
@@ -719,8 +748,9 @@ def _other_readings(track: Track):
 def match_search(track: Track, candidates: list[Candidate], preferred="extended"):
     """Discovery needs stronger proof than resolving a release already linked by its artist.
 
-    ``certain`` is one product with the same artists, title, named version and length. A product
-    whose length is unknown is never certain. ``choose`` lists what a person could still pick.
+    ``certain`` has the same title, version and length from a proven seller: the same artists on Beatport, on
+    Bandcamp a page whose address or name is the artist's, the label's or the uploader's. The same ISRC and length do too. A
+    product whose length is unknown is never certain. ``choose`` lists what a person could still pick.
     """
     status, choices = _match_reading(track, candidates, preferred)
     if status == "none" and candidates:
@@ -739,11 +769,16 @@ def _match_reading(track, candidates, preferred):
     base, guests = _guests(identity[0])
     artists = _artists(raw_artist) | guests
     # "Title (Uploader Remix)" does not say whose original it is, but names the one remixer.
-    own_remix = (track.provider == "soundcloud" and raw_artist == track.artist.strip()
-                 and _names_a_remix(version) and version.startswith(_credit(raw_artist) + " "))
+    unnamed = track.provider == "soundcloud" and raw_artist == track.artist.strip()
+    own_remix = unnamed and _names_a_remix(version) and version.startswith(_credit(raw_artist) + " ")
+    # "Orbit" uploaded by a label. "Label - Orbit" names its artist, even when that is the uploader.
+    only_title = unnamed and not re.search(r"\s[-–—]\s", clean_title(track.title, track.artist, track.label_name))
     promo = _mixed_promo(title, track.artist, source_version)
     code = _isrc(track.isrc)
+    sellers = _sellers(track, raw_artist)
+    released = _artists(track.release_artist or "") | guests
     choices = []
+    favourite = False
     certain = []
     for item in candidates:
         credited = _credited_product(item, raw_artist)
@@ -770,22 +805,36 @@ def _match_reading(track, candidates, preferred):
                 choices.append(item)
                 continue
         same_remix = own_remix and version == mix and base == target
+        same_title = base and base == target
         related = not artist or not other or bool(artists & others) or same_remix or (
             _artists_compatible(artist, other) or SequenceMatcher(None, artist, other).ratio() >= 0.8
         )
-        if not same_code and (not related or base != target and (
+        if pages := page_owners(item):
+            # A label's upload need not name the artist its page credits. One that names another artist is another track.
+            proven = (related or only_title) and pages & sellers or same_remix and owner(credited.artist) in pages
+        else:
+            proven = artists and artists == others or released and released == others or same_remix
+        if not same_code and not (proven and same_title) and (not related or base != target and (
             artist != other or SequenceMatcher(None, base, target).ratio() < 0.78
         )):
             continue
         choices.append(item)
-        if (base and base == target and version and version == mix
-                and (artists and artists == others or same_remix and same_length(track, item))
+        favourite |= bool(same_title and not version and mix == preferred)
+        if unclear or conflict or inconsistent:
+            continue
+        named = version and version == mix
+        # The same recording often has another ISRC in the store, so a different one says nothing.
+        if same_code and same_length(track, item) or proven and same_title and (
                 # A playlist file can leave the track's own length out; the product's is always needed.
-                and item.duration and (same_length(track, item) or not track.duration)
-                and not (unclear or conflict or inconsistent or (code and other_code and not same_code))):
+                named and item.duration and (same_length(track, item) or not track.duration)
+                # A title without a version means the original.
+                or {version, mix} <= {"", "original"} and same_length(track, item, PLAIN_SLACK)):
             certain.append(item)
-    if len(choices) == len(certain) == 1:
-        return "certain", tuple(certain)
+    # One seller can list a track twice, alone and on a release. Two sellers, or a title that does not say which
+    # version it is where the store has the preferred one too, are for a person.
+    shops = {item.store == "bandcamp" and urlparse(item.url).hostname for item in certain}
+    if len(shops) == 1 and not (favourite and preferred != "original"):
+        return "certain", (certain[0],)
     # Search rows cannot prove release membership for the cart's Original/Extended rule.
     choices.sort(key=lambda c: (_isrc(c.isrc) != code if code else False,
                                 _artists(_credited_product(c, raw_artist).artist) != artists,

@@ -694,7 +694,7 @@ def test_an_automatic_store_choice_needs_the_length_the_search_read(shop, monkey
 
     requested = replace(track("Signal (Original Mix)", artist="Test Artist"), duration=301000)
     url = shop.tracks[0]
-    candidate = Candidate(shop.store, url, "Signal", "Test Artist", "Original Mix", length)
+    candidate = Candidate(shop.store, url, "Signal", "Test Artist", "Original Mix", length, seller="Test Artist")
     apply_decisions([requested], {(requested.key, shop.store): Result(requested.key, shop.store, "certain", (candidate,))})
     _, outcome = batch(shop, monkeypatch, requested, url=url)
     assert outcome.results[0].code == code

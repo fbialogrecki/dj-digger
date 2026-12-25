@@ -35,19 +35,19 @@ choose,Koko Wave,Wide Screen (Kato Remix),244512,GB-AA1-25-00032,Koko Wave,Wide 
 choose,DJ Petra,Głębia (Club Edit),246528,GB-AA1-25-00033,DJ Petra,Głębia,Club Edit,0,GBAA12500033
 choose,Noir System,Wet Pavement (Instrumental),248544,GB-AA1-25-00034,Noir System,Wet Pavement,Instrumental,0,GBAA12500034
 choose,Lumi,Dusty Lens (Dub),250560,GB-AA1-25-00035,Lumi,Dusty Lens,Dub,0,GBAA12500035
-choose,Vista Club,Turning Point,252576,,Vista Club,Turning Point,Original Mix,252576,
+certain,Vista Club,Turning Point,252576,,Vista Club,Turning Point,Original Mix,252576,
 choose,External Delay,Half Life,254592,,External Delay,Half Life,Extended Mix,254592,
 none,Gabi Young,Oceanic,256608,,Gabi Young,Oceanic,Kato Remix,256608,
 choose,Leo Sparks,Fall Away,258624,,Leo Sparks,Fall Away,Club Edit,258624,
 choose,Ben Strauss,Railway,260640,,Ben Strauss,Railway,Instrumental,260640,
 choose,Ela Moon,Galaxies,262656,,Ela Moon,Galaxies,Dub,262656,
-choose,Green Canal,Sunrise,264672,,Green Canal,Sunrise,Original Mix,264672,
+certain,Green Canal,Sunrise,264672,,Green Canal,Sunrise,Original Mix,264672,
 choose,Icicle Blue,Blink,266688,,Icicle Blue,Blink,Extended Mix,266688,
 none,Half Nine,Trees,268704,,Half Nine,Trees,Kato Remix,268704,
 choose,Raw Acid,Rhythm Machine,270720,,Raw Acid,Rhythm Machine,Club Edit,270720,
 choose,Holly Green,Heartbeat,272736,,Holly Green,Heartbeat,Instrumental,272736,
 choose,Torus,Stone Circle,274752,,Torus,Stone Circle,Dub,274752,
-choose,Longer Nights,Disappearing (Original Mix),276768,,Longer Nights,Disappearing,,276768,
+certain,Longer Nights,Disappearing (Original Mix),276768,,Longer Nights,Disappearing,,276768,
 choose,Silent Wave,Scream (Extended Mix),278784,,Silent Wave,Scream,,278784,
 none,Moving Walls,Reflection (Kato Remix),280800,,Moving Walls,Reflection,,280800,
 choose,Noelle,Été (Club Edit),282816,,Noelle,Été,,282816,
@@ -59,12 +59,12 @@ choose,Sea Change,Horizon (Kato Remix),292896,,Sea Change,Horizon,Kato Remix,297
 choose,Octave Lines,Rotor (Club Edit),294912,,Octave Lines,Rotor,Club Edit,299913,
 choose,Hana Kit,Wings (Instrumental),296928,,Hana Kit,Wings,Instrumental,301929,
 choose,Submerged,Pressure (Dub),298944,,Submerged,Pressure,Dub,303945,
-choose,Onyx Station,The Tube (Original Mix),300960,USA1B2300060,Onyx Station,The Tube,Original Mix,300960,GBA1B2300060
-choose,Ferry Mode,Transient (Extended Mix),302976,USA1B2300061,Ferry Mode,Transient,Extended Mix,302976,GBA1B2300061
-choose,Anna Viola,Cold Day (Kato Remix),304992,USA1B2300062,Anna Viola,Cold Day,Kato Remix,304992,GBA1B2300062
-choose,Kite,The One (Club Edit),307008,USA1B2300063,Kite,The One,Club Edit,307008,GBA1B2300063
-choose,Echo Down,Try Again (Instrumental),309024,USA1B2300064,Echo Down,Try Again,Instrumental,309024,GBA1B2300064
-choose,Feather Edge,Divine (Dub),311040,USA1B2300065,Feather Edge,Divine,Dub,311040,GBA1B2300065
+certain,Onyx Station,The Tube (Original Mix),300960,USA1B2300060,Onyx Station,The Tube,Original Mix,300960,GBA1B2300060
+certain,Ferry Mode,Transient (Extended Mix),302976,USA1B2300061,Ferry Mode,Transient,Extended Mix,302976,GBA1B2300061
+certain,Anna Viola,Cold Day (Kato Remix),304992,USA1B2300062,Anna Viola,Cold Day,Kato Remix,304992,GBA1B2300062
+certain,Kite,The One (Club Edit),307008,USA1B2300063,Kite,The One,Club Edit,307008,GBA1B2300063
+certain,Echo Down,Try Again (Instrumental),309024,USA1B2300064,Echo Down,Try Again,Instrumental,309024,GBA1B2300064
+certain,Feather Edge,Divine (Dub),311040,USA1B2300065,Feather Edge,Divine,Dub,311040,GBA1B2300065
 choose,Rosebud,Airwaves (Original Mix),313056,,Rosebud,Airwavey,Original Mix,313056,
 choose,Fiona Gold,Like You (Extended Mix),315072,,Fiona Gold,Like Yoy,Extended Mix,315072,
 choose,Cassidy Hall,Delirium (Kato Remix),317088,,Cassidy Hall,Deliriuy,Kato Remix,317088,

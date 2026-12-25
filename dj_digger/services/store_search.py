@@ -1,11 +1,9 @@
 """Worker-side discovery. No account, price or cart operations."""
 
-import re
 import threading
 import time
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
-from urllib.parse import urlsplit
 
 from ..automation_errors import AutomationError
 from ..links import categorise, names_release
@@ -14,6 +12,8 @@ from ..store_match import (
     _normalise,
     _search_identity,
     match_search,
+    owner,
+    page_owners,
     same_length,
     search_credit,
     split_version,
@@ -26,8 +26,8 @@ from ..webext.link import ExtensionMissing
 NEGATIVE_TTL = 30 * 86400
 INTERVAL = 3.0
 SUGGESTIONS = 3
-# Automatic results saved before 2026-12-24 come from looser queries and matching, and are looked up again.
-RULES_SINCE = 1798070400
+# Automatic results saved before 2026-12-25 come from other queries and matching, and are looked up again.
+RULES_SINCE = 1798193600
 # One track at a time per store: a small search takes its turns inside a long background one.
 _turns = {store: threading.Lock() for store in PAGES}
 _next = {}
@@ -44,7 +44,7 @@ class Result:
 
 def _validated(store, item):
     if (item.store != store or not item.title.strip() or item.duration < 0
-            or max(map(len, (item.title, item.artist, item.version, item.isrc))) > 500):
+            or max(map(len, (item.title, item.artist, item.version, item.isrc, item.seller))) > 500):
         raise ValueError
     url = product_url(store, item.url)
     artwork = artwork_url(item.artwork)
@@ -149,43 +149,32 @@ def eligible(db, tracks, *, manual=False, user_supplied=False, gates=False):
     return list(_targets(tracks, decisions(db, tracks), manual, user_supplied, gates))
 
 
-def _owner(value):
-    """Neoacid Records, NEOACID and neoacidrecords.bandcamp.com are one label."""
-    name = _normalise(value).replace(" ", "")
-    return re.sub(r"(?:records?|recordings?|rec|music|label|official|digital)$", "", name) or name
-
-
 def _by_label(track, items):
     """A label's upload or page need not name the artist the store credits. Suggestions only."""
     artist, title = search_credit(track)
-    labels = {_owner(track.artist), _owner(track.label_name)} - {""}
+    labels = {owner(track.artist), owner(track.label_name)} - {""}
     unnamed = track.provider == "soundcloud" and artist == track.artist.strip()
     for item in items:
-        owners = {_owner(item.artist)}
-        if item.store == "bandcamp":
-            owners.add(_owner(urlsplit(item.url).hostname.split(".")[0].replace("-", " ")))
-        if (labels & owners or unnamed and same_length(track, item)) and match_search(
+        if (labels & ({owner(item.artist)} | page_owners(item)) or unnamed and same_length(track, item)) and match_search(
                 replace(track, title=title, artist=item.artist), [item])[0] != "none":
             yield item
 
 
 def _queries(track):
-    """(query, exact): artist, title and version, then without the version, then the title at its label.
-
-    What only the label query finds is for the user to confirm."""
+    """At most three: artist, title and version, then without the version, then the title at its label. A track that
+    needs fewer is also looked up by the artist its release names."""
     artist, title = search_credit(track)
     if not title or len(" ".join((artist, title, track.version))) > 500:
         raise ValueError
     if track.provider == "soundcloud" and artist == track.artist.strip() and " - " in title:
         artist = ""  # the title may name the artist itself
     base = split_version(title)[0]
-    seen = set()
-    for words, exact in (((artist, title, track.version), True), ((artist, base), True),
-                         ((base, track.label_name or track.artist), False)):
+    queries = {}
+    for words in ((artist, title, track.version), (artist, base), (base, track.label_name or track.artist),
+                  (track.release_artist or artist, base)):
         query = " ".join(" ".join(words).split())
-        if (key := frozenset(_normalise(query).split())) not in seen:
-            seen.add(key)
-            yield query, exact
+        queries.setdefault(frozenset(_normalise(query).split()), query)
+    return list(queries.values())[:3]
 
 
 @contextmanager
@@ -217,30 +206,31 @@ def _lookup(tab, store, track, occurrences, cancel, preferred, current):
 
     opened = {}
 
-    def judge(items, exact=True):
+    def own(row):
+        """The row as its own page states it, length included, or as it is when the page does not say."""
+        try:
+            if row.url not in opened:
+                opened[row.url] = ()
+                opened[row.url] = [_validated(store, item) for item in read(read_products, row.url)]
+        except ExtensionMissing:
+            raise
+        except (AutomationError, page.PageError, OSError, ValueError):
+            pass
+        found = next((item for item in opened[row.url] if item.url == row.url), None)
+        return replace(found, artist=found.artist or row.artist, isrc=row.isrc, artwork=row.artwork) if found else row
+
+    def judge(items):
         items = [_validated(store, item) for item in items]
+        # Search rows can lack the length and never name the seller. The first products that need nothing else state
+        # both on their pages.
+        unmeasured = [item for item in items if not item.duration and _match(occurrences, [replace(
+            item, duration=track.duration or 1, seller=item.seller or track.artist)], preferred)[0] == "certain"
+        ][:SUGGESTIONS]
+        items = [own(item) if item in unmeasured else item for item in items]
         status, choices = _match(occurrences, items, preferred)
-        if not exact and choices:
-            return "choose", choices
         if status == "none":
             choices = tuple(_by_label(track, items))[:SUGGESTIONS]
             return ("choose" if choices else "none"), choices
-        # Search rows can lack the length. The one product that needs nothing else states it on its page.
-        guess, found = _match(occurrences, [replace(i, duration=i.duration or track.duration or 1) for i in items],
-                              preferred)
-        if status != "certain" and guess == "certain":
-            row = next(item for item in items if item.url == found[0].url)
-            try:
-                if row.url not in opened:
-                    opened[row.url] = ()
-                    opened[row.url] = [_validated(store, item) for item in read(read_products, row.url)]
-            except ExtensionMissing:
-                raise
-            except (AutomationError, page.PageError, OSError, ValueError):
-                return status, choices
-            if own := next((item for item in opened[row.url] if item.url == row.url), None):
-                own = replace(own, artist=own.artist or row.artist, isrc=row.isrc, artwork=row.artwork)
-                return _match(occurrences, [own if item is row else item for item in items], preferred)
         return status, choices
 
     link = {r.category: r.link_url for r in categorise(replace(track))}.get(store)
@@ -255,10 +245,10 @@ def _lookup(tab, store, track, occurrences, cancel, preferred, current):
             if choices:
                 return Result(track.key, store, status, choices)
     answered = False
-    for query, exact in _queries(track):
+    for query in _queries(track):
         items, complete = read(read_page, query)
         answered |= complete
-        status, choices = judge(items, exact)
+        status, choices = judge(items)
         if choices:
             return Result(track.key, store, status, choices)
     return Result(track.key, store, "none" if answered else "unverified")

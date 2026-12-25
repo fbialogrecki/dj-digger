@@ -118,8 +118,10 @@ file hosts can have different addresses from the gate itself.
   crate folder, the extension attempts to remove the browser copy and its
   download history entry. Unmatched downloads are ignored.
 - **Store search.** Manual searches and searches after import can send
-  artist, title and version to Bandcamp and Beatport in your browser. The
-  desktop asks by default and lets you change that preference. Search reads
+  artist, title and version to Bandcamp and Beatport in your browser, also
+  the artist its release names. When Bandcamp lists a shop on the label's
+  own domain, the desktop asks that address where it forwards to, without
+  cookies or account credentials. The desktop asks by default and lets you change that preference. Search reads
   product details and artwork links. When you review results, the desktop
   can request covers directly from f4.bcbits.com or geo-media.beatport.com.
   The image host receives your IP address and the requested image path.

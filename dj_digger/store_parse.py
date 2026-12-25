@@ -252,7 +252,9 @@ def _bandcamp_tralbum_products(
             ):
                 raise UnsafeMatch("Bandcamp release has conflicting tracks for one product ID")
             by_id[product_id] = product
-    return by_id, _decimal(current.get("minimum_price")), page_credited
+    # A free download (1) keeps the price it once had in minimum_price; the offer says 0.
+    minimum = Decimal(0) if current.get("download_pref") == 1 else _decimal(current.get("minimum_price"))
+    return by_id, minimum, page_credited
 
 
 def beatport_title(name: str, mix: str | None) -> str:

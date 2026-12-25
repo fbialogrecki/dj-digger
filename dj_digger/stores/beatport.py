@@ -174,19 +174,26 @@ async def with_labels_async(page: Any, products: list[StoreProduct]) -> list[Sto
     return list(by_id.values())
 
 
+def landed_url(url: str) -> str:
+    """Where a link's redirects end, or the link as it is when that cannot be read safely."""
+
+    session = create_requests_session(max_retries=1)
+    try:
+        response, landed = follow_redirects(session, url, headers=REQUEST_HEADERS, timeout=10, stream=True)
+        response.close()
+        return landed
+    except (UnsafeRedirect, requests.RequestException):
+        return url
+    finally:
+        session.close()
+
+
 def expand_short_link(url: str) -> str:
     """The Beatport page behind a btprt.dj link; any other link, or one that leads nowhere, as it is."""
 
     if host_of(url) != "btprt.dj":
         return url
-    session = create_requests_session(max_retries=1)
-    try:
-        response, landed = follow_redirects(session, url, headers=REQUEST_HEADERS, timeout=10, stream=True)
-        response.close()
-    except (UnsafeRedirect, requests.RequestException):
-        return url
-    finally:
-        session.close()
+    landed = landed_url(url)
     # A dead short link lands on the home page, which says nothing about the track.
     return landed if is_store_url(landed, "beatport") and urlparse(landed).path.strip("/") else url
 

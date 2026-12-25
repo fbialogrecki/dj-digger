@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-23 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.7.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5445<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5454<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,7 +86,7 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 3134–3185 |
 | 9.2 | ↳ Gate action consent | 3186–3216 |
 | 9.3 | ↳ YouTube desktop authorization | 3217–3237 |
-| 10 | External integrations | 3238–4454 |
+| 10 | External integrations | 3238–4462 |
 | 10.1 | ↳ SoundCloud API and media | 3240–3310 |
 | 10.2 | ↳ Link hubs and download gates | 3311–3556 |
 | 10.2 · block | ↳ ↳ Hypeddit | 3333–3459 |
@@ -94,27 +94,27 @@ text is never promoted into the map.
 | 10.2 · block | ↳ ↳ Other resolvers | 3527–3536 |
 | 10.2 · block | ↳ ↳ Network-write boundary | 3538–3556 |
 | 10.3 | ↳ Browsers and clipboard | 3557–4269 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4270–4407 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4408–4454 |
-| 11 | Security requirements and threat model | 4455–4765 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4457–4475 |
-| 11.2 | ↳ Secret and personal-data handling | 4476–4494 |
-| 11.3 | ↳ File and mutation safety | 4495–4540 |
-| 11.4 | ↳ Browser-extension trust boundary | 4541–4765 |
-| 12 | Privacy, lifecycle, and retention | 4766–4922 |
-| 12.1 | ↳ Data stored locally | 4768–4827 |
-| 12.2 | ↳ Data sent to third parties | 4828–4891 |
-| 12.3 | ↳ User-controlled deletion | 4892–4922 |
-| 13 | Failure behavior and current limitations | 4923–5126 |
-| 13.1 | ↳ Error isolation and reporting | 4925–4962 |
-| 13.2 | ↳ Confirmed limitations | 4963–5126 |
-| 14 | Verification, CI, and release | 5127–5393 |
-| 14.1 | ↳ Offline and live test suites | 5129–5223 |
-| 14.2 | ↳ Continuous integration and publishing | 5224–5376 |
-| 14.3 | ↳ Specification-map verification | 5377–5393 |
-| 15 | References | 5394–5445 |
-| 15.1 | ↳ Primary implementation evidence | 5396–5427 |
-| 15.2 | ↳ User and historical documentation | 5428–5445 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4270–4415 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4416–4462 |
+| 11 | Security requirements and threat model | 4463–4773 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4465–4483 |
+| 11.2 | ↳ Secret and personal-data handling | 4484–4502 |
+| 11.3 | ↳ File and mutation safety | 4503–4548 |
+| 11.4 | ↳ Browser-extension trust boundary | 4549–4773 |
+| 12 | Privacy, lifecycle, and retention | 4774–4931 |
+| 12.1 | ↳ Data stored locally | 4776–4835 |
+| 12.2 | ↳ Data sent to third parties | 4836–4900 |
+| 12.3 | ↳ User-controlled deletion | 4901–4931 |
+| 13 | Failure behavior and current limitations | 4932–5135 |
+| 13.1 | ↳ Error isolation and reporting | 4934–4971 |
+| 13.2 | ↳ Confirmed limitations | 4972–5135 |
+| 14 | Verification, CI, and release | 5136–5402 |
+| 14.1 | ↳ Offline and live test suites | 5138–5232 |
+| 14.2 | ↳ Continuous integration and publishing | 5233–5385 |
+| 14.3 | ↳ Specification-map verification | 5386–5402 |
+| 15 | References | 5403–5454 |
+| 15.1 | ↳ Primary implementation evidence | 5405–5436 |
+| 15.2 | ↳ User and historical documentation | 5437–5454 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -871,8 +871,8 @@ label and names the artist inside its own track title is read the same way. Dire
 links pin the track. An explicit request on a release, including square-bracket
 version suffixes, requires the complete qualifier, matching artist credit, and
 release membership. On a release linked by the artist one shared artist name is enough
-for a named version, and an upload that names no artist needs the same length. Only a release linked by the artist proves a bare title by itself;
-a track or album found by Bandcamp's autocomplete also needs the exact artist and, when both lengths
+for a named version, and an upload that names no artist needs the same length. Only a release linked by the artist proves a bare title by itself
+(an automatic match has its own rule, §10.4); a track or album found by Bandcamp's autocomplete also needs the exact artist and, when both lengths
 are known, the track's length within five seconds. A populated version field also has to agree with the
 product version and artist. A Bandcamp autocomplete track can lack release
 membership, but still requires verification on the exact product page.
@@ -4274,14 +4274,15 @@ tab per store and at least three seconds between searches at each store.
 Bandcamp uses the visible autocomplete field first, waiting up to five seconds
 for it. Only a control still absent before typing allows regular search. Beatport
 uses track search. The order is: the store page the track links to (an artist, label or
-shop page), then artist, title and version, then artist and title, then title
-and label. The last two leave out noise and versions that would hide a match; the
-first step with a candidate ends the lookup. Title and label words, and a label
-upload that names no artist, only ever give suggestions. When a listing lacks
-nothing but the length for a certain match, that one product page is opened to
-read it. "None" is stored only when the store answered: silence from the
-autocomplete, partial responses, unsupported pages and network failures never
-establish absence. A challenge stops that store for the batch. Cancellation
+shop page), then at most three queries: artist, title and version, then artist and title, then title
+and label, then the release artist and title. All but the first leave out noise and versions that would
+hide a match; the first step with a candidate ends the lookup. Search listings lack the length and never name
+the seller, so up to three products that need nothing else for a certain match are opened to read both. A row
+that cannot be read is left out; a listing with no readable row counts as unsupported. A label's Bandcamp on its
+own domain is read at the `bandcamp.com` address it forwards to, through the guarded redirect reader and only
+when the query contains the row's title; any other destination leaves the row out. "None" is stored only when the
+store answered, which includes the autocomplete's own "No matching results": its silence, partial responses,
+unsupported pages and network failures never establish absence. A challenge stops that store for the batch. Cancellation
 stops new work and drops pending replies. Each result is saved as it arrives, so
 a stopped batch continues where it ended. Searches running at once take turns at a
 store track by track, so a lookup of a few tracks does not wait for a long one, and a
@@ -4295,13 +4296,20 @@ Re-Work, Mash-Up and Re-Fix count as rework, mashup and refix. Other square brac
 out for the cart only when they hold one word that names no version, or a guest; two unknown words can be a
 remixer's credit, so without them a match is only a suggestion.
 A result has one of three levels: `certain` goes to the cart, `choose` holds up to
-three suggestions with the best first, and `none` was not found. Only one
-unambiguous hit with an exact artist, title and explicit matching version
-can be certain. The store must state its length, within five seconds of the
-track's when the track has one; without it the hit stays a suggestion. A bare
-title is always a suggestion. A remix, edit, flip or bootleg never matches the original
-or another version, not even as a suggestion. Conflicting
-ISRCs prevent certainty and matching ISRCs never override a version mismatch.
+three suggestions with the best first, and `none` was not found. A certain hit has a proven seller, the exact
+title and one of two versions: the same named version, with lengths within five seconds (a track whose length is
+unknown only needs the product's), or no version against no version or Original Mix, with lengths within 2.5
+seconds. The same ISRC with lengths within five seconds is also certain. Without the product's length a hit
+stays a suggestion.
+The seller is proven on Beatport by the same set of artists, those of the track or of its release. On Bandcamp it is
+proven by the page: its address or its name is the uploader, the label or a credited artist, compared without words like
+Records, Official or Music and without a number at the end of the address. The artist a Bandcamp product credits is
+typed by the seller and proves nothing. A title that names an artist is never certain for a product credited to another.
+Several certain hits of one seller give the first; those of different Bandcamp pages are for the person to choose, and
+so is a title without a version when the store also has the version preferred in the settings (other than Original).
+A remix, edit, flip or bootleg never matches the original
+or another version, not even as a suggestion. Different ISRCs say nothing, because stores
+often give the same recording another one; matching ISRCs never override a version mismatch.
 Additional text in a promotional tag can contain a guest or version credit and
 prevents certainty and automatic release selection. Artists are compared as a set, so
 their order and separators do not matter; an uploader who is the named remixer
@@ -4315,8 +4323,8 @@ Repeated occurrences of a track key share one search per store. Every occurrence
 must independently confirm the same unique product before an automatic match
 can apply, including when reloading saved matches. Conflicting or incomplete
 evidence leaves new candidates for manual review.
-Bare titles and similar credits can produce suggestions. Original/Extended
-preference orders suggestions, while the cart requires linked release proof.
+Similar titles and credits can produce suggestions, which the Original/Extended
+preference orders. A label's page or upload that names another artist than the product only suggests.
 
 Automatic discovery covers SoundCloud and eligible YouTube tracks without a link to
 the track or release itself (a store's home, artist or label page, a link hub or
@@ -4841,7 +4849,8 @@ SoundCloud receives public collection/media requests (including the artwork of a
 played track from its CDN) and, when configured, the OAuth token for authenticated API calls. Link hubs, gates, stores, and download
 hosts receive ordinary HTTP request metadata. A gate may receive the configured
 name, real email, and comment only in the provider flows described in §10.2.
-Store discovery sends the artist, title and version to the respective store.
+Store discovery sends the artist (also the release's), title and version to the respective store, and asks a label's own
+Bandcamp domain where it forwards to (§10.4).
 YouTube and YouTube Music metadata are excluded unless the caller establishes
 user-supplied provenance via a CSV import. An API identity is always excluded,
 even in mixed lists or alongside user-provided data. Manual lookup uses the same guard.
