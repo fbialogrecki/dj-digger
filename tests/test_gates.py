@@ -1,3 +1,4 @@
+import base64
 import json
 from contextlib import contextmanager
 from pathlib import Path
@@ -1522,6 +1523,76 @@ def test_a_hub_page_gives_up_the_shops_behind_its_own_redirects():
         "https://label.bandcamp.com/album/know-your-place",
     ]
     assert [text for _url, text in inspection.shops] == ["Beatport", "Bandcamp"]
+
+
+@pytest.mark.parametrize("landed, shops", [
+    ("https://label.bandcamp.com/track/a-remix", ["https://label.bandcamp.com/track/a-remix"]),
+    ("https://www.traxsource.com/title/1/a-remix", ["https://www.traxsource.com/title/1/a-remix"]),
+    ("https://label.bandcamp.com/", []),
+    ("https://www.beatport.com/label/label/1", []),
+])
+def test_a_short_link_to_a_shop_yields_that_address_and_none_of_the_shops_own_menu(landed, shops):
+    menu = """<a href="https://bandcamp.com/settings">settings</a>
+              <a href="https://other.bandcamp.com/album/recommended">You may also like</a>"""
+    inspection = inspect_link_page(
+        "https://bit.ly/abc", HubSession(menu, redirects={"https://bit.ly/abc": landed}, landed=landed))
+    assert [url for url, _label in inspection.shops] == shops
+    # A front page leaves the track its short link: nothing better was found.
+    assert inspection.recognized is bool(shops) and inspection.keep_original is False
+
+
+def _packed(address):
+    """feature.fm's button: JSON with the address, in URL-safe base64 without its padding."""
+
+    code = base64.urlsafe_b64encode(json.dumps({"linkId": "x" * 7, "destUrl": address, "tail": "ż?>" * 9}).encode()).decode()
+    return f'<a href="https://api.ffm.to/sl/e/c/release?cd={code.rstrip("=")}">Go</a>'
+
+
+def test_a_feature_fm_page_on_a_labels_own_domain_gives_up_the_shops_packed_in_its_buttons():
+    page = "".join((
+        _packed("https://www.beatport.com/release/freedom/1"),
+        _packed("https://label.bandcamp.com/album/freedom"),
+        _packed("https://www.beatport.com/label/label/2"),
+        _packed("https://open.spotify.com/album/x"),
+        _packed("http://169.254.169.254/release/x/1"),
+        '<script src="https://js-cdn.music.apple.com/musickit/v3/musickit.js"></script>',
+    ))
+    inspection = inspect_link_page("https://label.example/freedom", HubSession(page, landed="https://label.example/freedom"))
+    assert [url for url, _label in inspection.shops] == [
+        "https://www.beatport.com/release/freedom/1", "https://label.bandcamp.com/album/freedom"]
+    assert inspection.keep_original is False
+
+
+def test_a_smart_link_drawn_by_script_gives_up_the_releases_its_code_names():
+    page = r"""<script>{"beatport":"https:\/\/www.beatport.com\/release\/exodus\/1","label":"https://www.beatport.com/label/x/2",
+               "kit":"https://js-cdn.music.apple.com/musickit/v3/musickit.js"}</script>"""
+    code = "https://toyax.bfan.link/x"
+    assert [url for url, _label in inspect_link_page(code, HubSession(page, landed=code)).shops] == [
+        "https://www.beatport.com/release/exodus/1"]
+    # Anywhere else such an address may belong to another track, so only links count.
+    blog = "https://label.example/news"
+    assert inspect_link_page(blog, HubSession(page, landed=blog)).shops == ()
+
+
+def test_a_forwarding_page_names_its_shop_in_its_own_description():
+    """found.ee answers 200 and forwards by script."""
+
+    hub = "https://found.ee/release"
+    pages = {hub: '<a href="/release/ms-beatp-1">Buy</a>',
+             f"{hub}/ms-beatp-1": '<meta property="og:url" content="https://www.beatport.com/release/ep/1"/>'}
+
+    class Session(HubSession):
+        def get(self, url, **kwargs):
+            self.page, self.landed = pages[url], url
+            return super().get(url, **kwargs)
+
+    assert inspect_link_page(hub, Session("")).shops == (("https://www.beatport.com/release/ep/1", "Buy"),)
+
+
+def test_a_google_form_is_no_file():
+    assert not gates.can_resolve("https://docs.google.com/forms/d/e/abc/viewform")
+    assert gates.can_resolve("https://docs.google.com/uc?id=abc")
+    assert gates.can_resolve("https://drive.google.com/file/d/abc/view")
 
 
 def test_a_page_that_hands_over_a_file_is_left_as_a_gate():

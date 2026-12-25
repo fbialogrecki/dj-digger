@@ -1008,14 +1008,20 @@ _RESOLVERS: dict[str, Callable[..., str | None]] = {
 RESOLVABLE_HOSTS = tuple(_RESOLVERS)
 
 
-def can_resolve(url: str) -> bool:
-    """True when ``resolve_gate_download_url`` has a resolver for this host."""
-
+def _resolver_for(url: str) -> Callable[..., str | None] | None:
     try:
-        host = (urllib.parse.urlparse(url or "").hostname or "").lower()
+        parsed = urllib.parse.urlparse(url or "")
+        host = (parsed.hostname or "").lower()
     except ValueError:
-        return False
-    return host in RESOLVABLE_HOSTS
+        return None
+    # A Google form is a page to fill in, never a file.
+    return None if host == "docs.google.com" and parsed.path.startswith("/forms/") else _RESOLVERS.get(host)
+
+
+def can_resolve(url: str) -> bool:
+    """True when ``resolve_gate_download_url`` has a resolver for this link."""
+
+    return _resolver_for(url) is not None
 
 
 def resolve_gate_download_url(
@@ -1028,8 +1034,7 @@ def resolve_gate_download_url(
     if not is_fetchable(url):
         return None
 
-    host = (urllib.parse.urlparse(url).hostname or "").lower()
-    if resolver := _RESOLVERS.get(host):
+    if resolver := _resolver_for(url):
         return resolver(url, session, timeout, config, cancel=cancel)
 
     # Direct audio file links (S3, R2, CDN, raw audio files). urlparse strips

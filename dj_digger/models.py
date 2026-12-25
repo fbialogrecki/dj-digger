@@ -162,6 +162,8 @@ class Track:
     isrc: str = ""
     album: str = ""
     version: str = ""
+    # Who the release credits, where a label uploaded the track. None: read before the app asked for it.
+    release_artist: str | None = None
 
     # Non-field overlay. dataclasses.asdict must never copy decisions to a crate.
     store_links = ()
@@ -223,6 +225,8 @@ class Track:
     @classmethod
     def from_api(cls, payload: dict[str, Any]) -> Self:
         user = payload.get("user") or {}
+        release = payload.get("publisher_metadata")
+        release = release if isinstance(release, dict) else {}
 
         def clean(value: Any) -> str:
             return (value or "").strip() if isinstance(value, str) else ""
@@ -245,6 +249,9 @@ class Track:
             key_signature=clean(payload.get("key_signature")),
             release_year=_year(payload.get("release_date")) or _year(payload.get("created_at")),
             label_name=clean(payload.get("label_name")),
+            isrc=clean(release.get("isrc")),
+            album=clean(release.get("album_title")) or clean(release.get("release_title")),
+            release_artist=clean(release.get("artist")),
         )
 
     @property

@@ -40,12 +40,13 @@ GATE_NAMES = {
 }
 
 # Closed for good, so a link to one is no link: it is neither collected nor shown, and one saved earlier is
-# passed over when a track is read. ToneDen's site says it "has been decommissioned" (seen 2026-12-04).
-DEAD_HOSTS = ("toneden.io",)
+# passed over when a track is read. ToneDen's site says it "has been decommissioned" (seen 2026-12-04); fanlink
+# and streamlink were its link pages and only forward to it now, or have no address left (seen 2026-12-25).
+DEAD_HOSTS = ("toneden.io", "fanlink.to", "fanlink.tv", "streamlink.to")
 
 # Domains grouped by where a link actually takes you. The membership here comes
 # from surveying purchase_url across 53 playlists / 3497 tracks rather than from
-# guesswork: smart links (lnk.to, ffm.to, fanlink, orcd.co and labels' own .link
+# guesswork: smart links (lnk.to, ffm.to, orcd.co and labels' own .link
 # domains) turned out to be the single biggest group that used to land in
 # "others", followed by follow-to-download gates like wump.io.
 STORE_DOMAINS = {
@@ -77,8 +78,6 @@ STORE_DOMAINS = {
         "distrokid.com",
         "lnk.to",
         "ffm.to",
-        "fanlink.to",
-        "fanlink.tv",
         "smarturl.it",
         "orcd.co",
         "linktr.ee",
@@ -91,6 +90,7 @@ STORE_DOMAINS = {
         "li.sten.to",
         "gate.fm",
         "linksr.io",
+        "lnk.fuga.com",
     },
     "streaming": {
         "open.spotify.com",
@@ -145,7 +145,12 @@ DESCRIPTION_CATEGORIES = SHOP_CATEGORIES | {"gate"}
 CATEGORY_CHOICES = CATEGORY_NAMES + ["all"]
 EXPORT_FORMATS = ["json", "csv", "none"]
 
-URL_RE = re.compile(r"https?://[^\s<>\"'\)\]]+")
+# A description names shops and gates without "https://" too; there the host has to be one of theirs, with a page
+# behind it. SoundCloud shortens some of these with "…", which leads nowhere.
+_BARE_HOSTS = "|".join(sorted(re.escape(domain) for name in DESCRIPTION_CATEGORIES for domain in STORE_DOMAINS[name]))
+URL_RE = re.compile(
+    r"https?://[^\s<>\"'\)\]]+"
+    rf"|(?<![\w@/.:-])(?:[a-z0-9-]+\.)*(?:{_BARE_HOSTS})/[^\s<>\"'\)\]…]+(?![^\s<>\"'\)\]])", re.IGNORECASE)
 TRAILING_PUNCTUATION = ".,;:!?)]}>\"'"
 
 NO_STORE_LINK = "No link found"
@@ -226,7 +231,8 @@ def store_for_url(url: str) -> str | None:
 
 
 def urls_in_text(text: str) -> list[str]:
-    return [match.rstrip(TRAILING_PUNCTUATION) for match in URL_RE.findall(text or "")]
+    found = (match.rstrip(TRAILING_PUNCTUATION) for match in URL_RE.findall(text or ""))
+    return [url if url[:4].lower() == "http" else f"https://{url}" for url in found]
 
 
 def description_store_urls(description: str) -> Iterable[tuple[str, str]]:
@@ -254,6 +260,24 @@ def names_release(url: str, store: str) -> bool:
         return True  # a short link says nothing about its page until it is opened
     page = canonical_store_url(url, store)
     return bool(page) and urlparse(page).path.startswith(("/track/", "/album/", "/release/"))
+
+
+# How the other shops name a page that sells something, beside label, artist, playlist and search pages.
+_RELEASE_PATH = {
+    "traxsource": re.compile(r"/(?:title|track)/"),
+    "junodownload": re.compile(r"/products/"),
+    "apple": re.compile(r"/(?:album|song)/"),
+    "shop": re.compile(r"/."),
+}
+
+
+def sells_release(url: str) -> bool:
+    """Whether a shop link names one release or track, for shops whose links nobody typed by hand."""
+
+    store = store_for_url(url)
+    if store in STORE_HOME:
+        return names_release(url, store)
+    return store in _RELEASE_PATH and bool(_RELEASE_PATH[store].search(urlsplit(url).path))
 
 
 def candidate_links(track: Track) -> list[tuple[str, str, str]]:
@@ -330,6 +354,29 @@ def hub_links(track: Track) -> list[str]:
     return [url for url in found if is_fetchable(url)]
 
 
+# Hosts whose links only forward somewhere. Unlike linktr.ee, a description uses them for one release.
+SHORT_HOSTS = frozenset({"bit.ly", "tinyurl.com"})
+
+
+def described_hubs(track: Track) -> list[str]:
+    """Short and smart links in the description, worth opening only for a track that has no other way to a file or a shop."""
+
+    if track.free_download or track.purchase_url or track.extra_links:
+        return []
+    urls = [url for url, _text, _source in candidate_links(track)]
+    if any(store_for_url(url) in DESCRIPTION_CATEGORIES or is_file_link(url) for url in urls):
+        return []
+    return [url for url in urls if is_fetchable(url) and host_of(url) != "linktr.ee"
+            and (host_of(url) in SHORT_HOSTS or store_for_url(url) == "smartlink")]
+
+
+def is_file_link(url: str) -> bool:
+    """A Dropbox link to one file; /sh/ and /scl/fo/ are folders."""
+
+    return (is_openable(url) and host_of(url) in {"dropbox.com", "dl.dropboxusercontent.com"}
+            and urlparse(url).path.startswith(("/s/", "/scl/fi/")))
+
+
 def categorise(track: Track) -> list[LinkRecord]:
     """Categorise one track's links, never returning an empty list.
 
@@ -364,6 +411,10 @@ def categorise(track: Track) -> list[LinkRecord]:
                 continue
             claimed.add(category)
             records.append(LinkRecord(category, track, url, text))
+        elif is_file_link(url):
+            if "others" not in claimed:
+                claimed.add("others")
+                records.append(LinkRecord("others", track, url, text))
         elif url == track.purchase_url and is_openable(url):
             # An explicit purchase field pointing somewhere we do not know. It
             # still has to be a web address: "others" is opened like any other

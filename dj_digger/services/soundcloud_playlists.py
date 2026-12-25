@@ -8,12 +8,15 @@ from threading import get_ident
 from time import monotonic, sleep
 from urllib.parse import urlsplit
 
-from .. import soundcloud
+from .. import links, soundcloud
 from ..crate_models import CrateRecord, track_from_json
 from ..models import Cancelled, Crate, Track, check_cancelled, track_key
 from ..soundcloud_errors import SoundCloudError
 from ..webext.link import PROTOCOL, DispatchCancelled, ExtensionMissing
+from .collection import expand_link_hubs
 from .opening import soundcloud_track_url
+
+HUB_TIMEOUT = 10.0  # nobody waits for the startup pass, but closing the app waits for a page being read
 
 
 def _member_ids(data):
@@ -56,11 +59,11 @@ class SavedSetClient(soundcloud.SoundCloudClient):
     _refresh_statuses = (401,)
     _discovery_failed = False
 
-    def __init__(self, client, token, check):
+    def __init__(self, client, token, check, cancel=None):
         session = soundcloud.create_requests_session(max_retries=0)
         session.trust_env = False
         super().__init__(session=session, config=client.config, oauth_token=token)
-        self.check = check
+        self.check, self.cancel = check, cancel
 
     @property
     def oauth_token(self):
@@ -122,6 +125,17 @@ def refresh_saved_group(client, db, group, identity, groups, confirmed, generati
     return False
 
 
+def _read_again(old, new):
+    """The new read of a track, with what only the saved copy knows: its file, its analysis and the shops and
+    gates found behind a link page that no longer answers."""
+    kept = {name: old[name] for name in ('local_path', 'bpm', 'key_signature', 'comment', 'audio_format')
+            if old.get(name) and not new[name]}
+    held = {url for url, _ in new['extra_links']}
+    found = [pair for pair in old.get('extra_links') or () if pair[0] not in held
+             and (links.sells_release(pair[0]) or links.store_for_url(pair[0]) == 'gate')]
+    return dict(new, **kept, extra_links=[*new['extra_links'], *found])
+
+
 def _refresh_saved_set(client, db, before, candidate, identity, groups, confirmed, generations, session_guard,
                       accept_empty):
     data = client.resolve(candidate['source'])
@@ -145,9 +159,14 @@ def _refresh_saved_set(client, db, before, candidate, identity, groups, confirme
     for track in before['tracks']:
         stored[track.get('id')].append(track)
     missing = [i for i in dict.fromkeys(ids) if i not in stored]
-    for track in client.hydrate_tracks(missing):
-        if type(track.id) is int and soundcloud.is_soundcloud_url(track.permalink_url):
-            stored[track.id].append(asdict(track))
+    # Tracks saved before the app read release data are read once more; a stored release_artist says it was done.
+    outdated = [i for i in dict.fromkeys(ids) if any(row.get('release_artist') is None for row in stored.get(i, ()))]
+    fresh = [track for track in client.hydrate_tracks([*missing, *outdated])
+             if type(track.id) is int and soundcloud.is_soundcloud_url(track.permalink_url)]
+    expand_link_hubs(fresh, timeout=HUB_TIMEOUT, cancel=client.cancel)
+    for track in fresh:
+        row = asdict(track)
+        stored[track.id] = deque([_read_again(old, row) for old in stored.get(track.id, ())] or [row])
     if any(i not in stored for i in missing):
         return None
     tracks = [stored[i].popleft() if len(stored[i]) > 1 else stored[i][0] for i in ids]

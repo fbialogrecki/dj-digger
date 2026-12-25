@@ -95,7 +95,8 @@ def test_store_for_url():
         "https://distrokid.com/hyperfollow/x": "smartlink",
         "https://mezzanotte.lnk.to/abc": "smartlink",
         "https://ffm.to/abc": "smartlink",
-        "https://fanlink.to/abc": "smartlink",
+        "https://fanlink.to/abc": None,
+        "https://lnk.fuga.com/abc": "smartlink",
         "https://orcd.co/abc": "smartlink",
         # Labels buy their own domain on the .link TLD for exactly this purpose.
         "https://music.lovestyle.link/abc": "smartlink",
@@ -207,6 +208,43 @@ def test_hub_links_are_the_purchase_links_worth_opening():
     assert links.hub_links(Track("T", PAGE, purchase_url="file:///etc/passwd")) == []
 
 
+def test_a_description_names_shops_gates_and_files_without_a_scheme():
+    def found(description):
+        return [(r.category, r.link_url) for r in links.categorise(Track("T", PAGE, description=description))
+                if r.category in links.DESCRIPTION_CATEGORIES | {"others"}]
+
+    assert found("Out now: label.bandcamp.com/album/night-ep, www.beatport.com/release/night/1.") == [
+        ("bandcamp", "https://label.bandcamp.com/album/night-ep"), ("beatport", "https://www.beatport.com/release/night/1")]
+    assert found("Free DL: hypeddit.com/track/abc") == [("gate", "https://hypeddit.com/track/abc")]
+    # Cut short by SoundCloud, a shop's front page, a mail address, another host and a link already whole.
+    for text in ("label.bandcamp.com/album/night…st-one", "label.bandcamp.com", "me@bandcamp.com/x",
+                 "evil-bandcamp.com/album/x", "bandcamp.com.evil.test/album/x"):
+        assert found(text) == [], text
+    assert links.urls_in_text("https://a.example/?u=label.bandcamp.com/album/x") == [
+        "https://a.example/?u=label.bandcamp.com/album/x"]
+    file = "https://www.dropbox.com/scl/fi/abc/track.wav?rlkey=1&dl=0"
+    assert found(f"Free: {file}") == [("others", file)]
+    assert found("Stems: https://www.dropbox.com/scl/fo/abc/x?dl=0") == []
+
+
+def test_a_short_link_in_a_description_is_opened_only_without_another_way():
+    text = "https://bit.ly/abc https://label.lnk.to/x https://linktr.ee/label https://example.com/x"
+    assert links.described_hubs(Track("T", PAGE, description=text)) == ["https://bit.ly/abc", "https://label.lnk.to/x"]
+    for other in (dict(purchase_url="https://label.bandcamp.com/track/a"), dict(extra_links=[(BUY, "Buy")]),
+                  dict(downloadable=True, has_downloads_left=True), dict(description=f"{text} {BUY}")):
+        assert links.described_hubs(Track("T", PAGE, **{"description": text, **other})) == []
+
+
+def test_from_api_keeps_what_the_release_says_about_itself():
+    payload = {"title": "t", "permalink_url": "u"}
+    track = Track.from_api(dict(payload, publisher_metadata={
+        "isrc": " GBWZD1204404 ", "album_title": None, "release_title": "Thrown", "artist": "Kiasmos"}))
+    assert (track.isrc, track.album, track.release_artist) == ("GBWZD1204404", "Thrown", "Kiasmos")
+    # Read and found empty is not the same as never read.
+    assert Track.from_api(dict(payload, publisher_metadata=None)).release_artist == ""
+    assert Track("t", "u").release_artist is None
+
+
 DEAD = "https://www.toneden.io/some-artist/post/a-track?ref=sc"
 BUY = "https://artist.bandcamp.com/track/a"
 
@@ -214,6 +252,9 @@ BUY = "https://artist.bandcamp.com/track/a"
 @pytest.mark.parametrize("fields", [
     dict(purchase_url=DEAD, purchase_title="Free download"),
     dict(purchase_url="http://toneden.io/some-artist"),
+    dict(purchase_url="https://fanlink.to/abc"),
+    dict(purchase_url="https://label.fanlink.tv/abc"),
+    dict(extra_links=[("https://streamlink.to/abc", "Buy")]),
     dict(extra_links=[(DEAD, "Free download")]),
     dict(description=f"FREE DL: {DEAD}."),
 ])

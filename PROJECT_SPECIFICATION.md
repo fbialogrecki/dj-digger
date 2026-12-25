@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-23 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.7.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5427<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5445<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2275 |
+| 3 | User-visible capabilities | 225–2279 |
 | 3.1 | ↳ Track collection | 227–259 |
-| 3.2 | ↳ Link classification and exports | 260–284 |
-| 3.3 | ↳ Track statuses | 285–326 |
-| 3.4 | ↳ Audio preview | 327–582 |
-| 3.5 | ↳ Downloads and local-file matching | 583–821 |
-| 3.6 | ↳ Store purchase assistance | 822–993 |
-| 3.7 | ↳ Local library, analysis and audio export | 994–1346 |
-| 3.8 | ↳ Qt Quick desktop | 1347–2275 |
-| 4 | System context and data flow | 2276–2328 |
-| 4.1 | ↳ Context diagram | 2278–2305 |
-| 4.2 | ↳ Collection-to-library flow | 2306–2328 |
-| 5 | Repository layout and component ownership | 2329–2435 |
-| 5.1 | ↳ Entry, orchestration, and models | 2331–2346 |
-| 5.2 | ↳ Network and external-system adapters | 2347–2385 |
-| 5.3 | ↳ Persistence, local media, and UI | 2386–2435 |
-| 6 | Runtime architecture and environments | 2436–2687 |
-| 6.1 | ↳ Runtime and dependencies | 2438–2466 |
-| 6.2 | ↳ Concurrency and lifecycle | 2467–2634 |
-| 6.3 | ↳ Local paths and environment variables | 2635–2687 |
-| 7 | Data model and persistence | 2688–2944 |
-| 7.1 | ↳ Domain objects and identity | 2690–2727 |
-| 7.2 | ↳ SQLite schema and invariants | 2728–2839 |
-| 7.3 | ↳ Crate persistence and deletion | 2840–2871 |
-| 7.4 | ↳ Configuration and credential stores | 2872–2944 |
-| 8 | Public interfaces and contracts | 2945–3124 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2947–3012 |
-| 8.2 | ↳ JSON and CSV summary input | 3013–3109 |
-| 8.3 | ↳ URL-opening contract | 3110–3124 |
-| 9 | Authentication and authorization | 3125–3230 |
-| 9.1 | ↳ SoundCloud authentication | 3127–3178 |
-| 9.2 | ↳ Gate action consent | 3179–3209 |
-| 9.3 | ↳ YouTube desktop authorization | 3210–3230 |
-| 10 | External integrations | 3231–4436 |
-| 10.1 | ↳ SoundCloud API and media | 3233–3300 |
-| 10.2 | ↳ Link hubs and download gates | 3301–3538 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3315–3441 |
-| 10.2 · block | ↳ ↳ ToneDen | 3443–3507 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3509–3518 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3520–3538 |
-| 10.3 | ↳ Browsers and clipboard | 3539–4251 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4252–4389 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4390–4436 |
-| 11 | Security requirements and threat model | 4437–4747 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4439–4457 |
-| 11.2 | ↳ Secret and personal-data handling | 4458–4476 |
-| 11.3 | ↳ File and mutation safety | 4477–4522 |
-| 11.4 | ↳ Browser-extension trust boundary | 4523–4747 |
-| 12 | Privacy, lifecycle, and retention | 4748–4904 |
-| 12.1 | ↳ Data stored locally | 4750–4809 |
-| 12.2 | ↳ Data sent to third parties | 4810–4873 |
-| 12.3 | ↳ User-controlled deletion | 4874–4904 |
-| 13 | Failure behavior and current limitations | 4905–5108 |
-| 13.1 | ↳ Error isolation and reporting | 4907–4944 |
-| 13.2 | ↳ Confirmed limitations | 4945–5108 |
-| 14 | Verification, CI, and release | 5109–5375 |
-| 14.1 | ↳ Offline and live test suites | 5111–5205 |
-| 14.2 | ↳ Continuous integration and publishing | 5206–5358 |
-| 14.3 | ↳ Specification-map verification | 5359–5375 |
-| 15 | References | 5376–5427 |
-| 15.1 | ↳ Primary implementation evidence | 5378–5409 |
-| 15.2 | ↳ User and historical documentation | 5410–5427 |
+| 3.2 | ↳ Link classification and exports | 260–288 |
+| 3.3 | ↳ Track statuses | 289–330 |
+| 3.4 | ↳ Audio preview | 331–586 |
+| 3.5 | ↳ Downloads and local-file matching | 587–825 |
+| 3.6 | ↳ Store purchase assistance | 826–997 |
+| 3.7 | ↳ Local library, analysis and audio export | 998–1350 |
+| 3.8 | ↳ Qt Quick desktop | 1351–2279 |
+| 4 | System context and data flow | 2280–2332 |
+| 4.1 | ↳ Context diagram | 2282–2309 |
+| 4.2 | ↳ Collection-to-library flow | 2310–2332 |
+| 5 | Repository layout and component ownership | 2333–2439 |
+| 5.1 | ↳ Entry, orchestration, and models | 2335–2350 |
+| 5.2 | ↳ Network and external-system adapters | 2351–2389 |
+| 5.3 | ↳ Persistence, local media, and UI | 2390–2439 |
+| 6 | Runtime architecture and environments | 2440–2691 |
+| 6.1 | ↳ Runtime and dependencies | 2442–2470 |
+| 6.2 | ↳ Concurrency and lifecycle | 2471–2638 |
+| 6.3 | ↳ Local paths and environment variables | 2639–2691 |
+| 7 | Data model and persistence | 2692–2951 |
+| 7.1 | ↳ Domain objects and identity | 2694–2734 |
+| 7.2 | ↳ SQLite schema and invariants | 2735–2846 |
+| 7.3 | ↳ Crate persistence and deletion | 2847–2878 |
+| 7.4 | ↳ Configuration and credential stores | 2879–2951 |
+| 8 | Public interfaces and contracts | 2952–3131 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2954–3019 |
+| 8.2 | ↳ JSON and CSV summary input | 3020–3116 |
+| 8.3 | ↳ URL-opening contract | 3117–3131 |
+| 9 | Authentication and authorization | 3132–3237 |
+| 9.1 | ↳ SoundCloud authentication | 3134–3185 |
+| 9.2 | ↳ Gate action consent | 3186–3216 |
+| 9.3 | ↳ YouTube desktop authorization | 3217–3237 |
+| 10 | External integrations | 3238–4454 |
+| 10.1 | ↳ SoundCloud API and media | 3240–3310 |
+| 10.2 | ↳ Link hubs and download gates | 3311–3556 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3333–3459 |
+| 10.2 · block | ↳ ↳ ToneDen | 3461–3525 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3527–3536 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3538–3556 |
+| 10.3 | ↳ Browsers and clipboard | 3557–4269 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4270–4407 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4408–4454 |
+| 11 | Security requirements and threat model | 4455–4765 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4457–4475 |
+| 11.2 | ↳ Secret and personal-data handling | 4476–4494 |
+| 11.3 | ↳ File and mutation safety | 4495–4540 |
+| 11.4 | ↳ Browser-extension trust boundary | 4541–4765 |
+| 12 | Privacy, lifecycle, and retention | 4766–4922 |
+| 12.1 | ↳ Data stored locally | 4768–4827 |
+| 12.2 | ↳ Data sent to third parties | 4828–4891 |
+| 12.3 | ↳ User-controlled deletion | 4892–4922 |
+| 13 | Failure behavior and current limitations | 4923–5126 |
+| 13.1 | ↳ Error isolation and reporting | 4925–4962 |
+| 13.2 | ↳ Confirmed limitations | 4963–5126 |
+| 14 | Verification, CI, and release | 5127–5393 |
+| 14.1 | ↳ Offline and live test suites | 5129–5223 |
+| 14.2 | ↳ Continuous integration and publishing | 5224–5376 |
+| 14.3 | ↳ Specification-map verification | 5377–5393 |
+| 15 | References | 5394–5445 |
+| 15.1 | ↳ Primary implementation evidence | 5396–5427 |
+| 15.2 | ↳ User and historical documentation | 5428–5445 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -264,18 +264,22 @@ the structured `purchase_url`, then `extra_links`, then URLs in the description.
 At most one link per recognized category is retained; a Bandcamp or Beatport link to a track
 or release wins over one to an artist, label or home page. Description links are
 restricted to purchase/download categories to avoid collecting general promo
-and streaming boilerplate.
+and streaming boilerplate. A description may name a known shop or gate without `https://`; the host
+must be one of theirs and a page must follow it, and an address SoundCloud cut short with `…` is not a
+link. A Dropbox link to a single file counts too, as `others`. Short links (`bit.ly`, `tinyurl.com`) and smart links other
+than linktr.ee are opened from a description only when the track has no download, purchase link, shop
+or gate (`described_hubs`).
 
 The canonical category order is `soundcloud`, `no-link`, `bandcamp`, `beatport`,
 `traxsource`, `junodownload`, `apple`, `shop`, `gate`, `smartlink`, `streaming`,
 and `others`. Matching uses URL scheme validation and domain boundaries. A free
 SoundCloud download is retained even when a store link exists. A track with no
 usable link receives a `no-link` record carrying its source permalink, if available.
-A link to a closed service (`DEAD_HOSTS` in `links.py`, now ToneDen) is no link: it is passed over
+A link to a closed service (`DEAD_HOSTS` in `links.py`: ToneDen with its fanlink and streamlink pages) is no link: it is passed over
 wherever a track's links are read, so a saved track shows its other links or `no-link` while its
 stored fields stay as they are, and an older summary or CSV opens the same way. A
 `smartlink` (link hub: lnk.to, ffm.to, orcd.co, bfan.link and other `.link` domains,
-DistroKid, fanlink, li.sten.to, …) lists shops and streaming only: it is never a gate
+DistroKid, li.sten.to, …) lists shops and streaming only: it is never a gate
 or a download route, and the desktop names it Hub.
 
 Exports are `json`, `csv`, or `none`. JSON groups the compatibility object shape
@@ -2692,7 +2696,10 @@ internal environment handoff used to keep a URL out of PowerShell source text.
 `Track` stores SoundCloud identity and metadata, purchase/download attributes,
 description-derived links, an optional local path, and the optional DJ fields
 `bpm`, `key_signature`, `release_year` (from the release date, else the upload
-date), and `label_name`, each empty when SoundCloud has none; local files also fill `audio_format` (extension and probed bitrate) and `comment` (the comment tag). `Track.key` reads current attributes directly and `track_key` accepts snapshots
+date), and `label_name`, each empty when SoundCloud has none, and the release data SoundCloud holds in
+`publisher_metadata`: `isrc`, `album` (the album title, else the release title) and `release_artist`, who may differ
+from the uploader. `release_artist` is empty when SoundCloud names nobody and `None` on a track saved
+before the app read this data; local files also fill `audio_format` (extension and probed bitrate) and `comment` (the comment tag). `Track.key` reads current attributes directly and `track_key` accepts snapshots
 and track-like objects. Both use the same identity rules without caching a
 key across changes to the track, preserving SoundCloud ID/permalink keys.
 A registered local file uses `local:<uuid>`, independent of its path or title. A free
@@ -2701,7 +2708,7 @@ additionally requires `download_url`.
 
 `Track.provider` defaults to `soundcloud`, or `local` for registered media.
 Spotify, Tidal and YouTube tracks use provider-prefixed string `provider_track_id`
-keys. `youtube_music` shares YouTube's namespace. Album, version and ISRC are
+keys. `youtube_music` shares YouTube's namespace. Album, version, ISRC and release artist are
 metadata only. Numeric `id` is reserved for SoundCloud. A remote track can play,
 be analysed or exported as audio through a linked file. SoundCloud download and
 playlist writes exclude other providers, including additions in mixed playlists.
@@ -3238,7 +3245,10 @@ discover page. The client uses GET retries with backoff for rate limits and
 transient 5xx failures, a page size of 200, and a hydration cap of 50 IDs.
 
 The startup playlist pass resolves each saved source, checks the playlist ID and any known owner,
-and hydrates only IDs missing from its cached copy. An unusable canonical URL can fall back to
+and hydrates the IDs missing from its cached copy, plus, once, the tracks saved without release data (§7.1).
+It opens the link hubs of the tracks it hydrates (§10.2), with a 10-second read limit. A track read again takes
+SoundCloud's current fields and keeps its local file, and the BPM, key and comment SoundCloud does not give; shops and
+gates found behind its links earlier stay, except addresses that name no release. An unusable canonical URL can fall back to
 another saved URL for the same provider ID, with the verified result saved to the canonical record.
 Unusable legacy responses leave the ID available for another legacy source that can confirm it.
 The pass uses full saved URLs, including private share links, for all these lookups.
@@ -3306,9 +3316,17 @@ nested gates while retaining hybrid pages that still offer a download. A page on
 redirected to, a smart-link host never counts as offering a download (its "Download"
 buttons are the iTunes and Beatport ones): it is replaced once it yields a shop and is
 otherwise kept as the track's hub, for example a script-rendered page with no readable
-links. A smart link that redirects to a Hypeddit, Droploud or GateRush gate is judged as that gate, and the
-gate page is added as the track's gate link. Shops are read from direct links and from wrappers on the hub's own host only;
-feature.fm's `api.ffm.to` click wrappers are not followed. One unreadable hub does not
+links. A link that redirects to a Hypeddit, Droploud or GateRush gate is judged as that gate, and the
+gate page is added as the track's gate link. A link that ends on a shop yields that one address, never
+the shop's menus or recommendations; when it is the shop's front, label or artist page it yields nothing and the
+link stays as it was.
+
+Shops are read from direct links and from wrappers on the hub's own host, whose target is the redirect or,
+on a smart link that forwards by script (found.ee), the `og:url` of the forwarding page. feature.fm's click wrappers are not
+followed: the shop address is decoded from the base64 in their query, on any domain. A smart link without them is also searched for shop addresses in its
+code. Addresses taken from code or a query must pass the fetch-safety check and name a release or track
+(`sells_release`): `names_release` decides for Bandcamp and Beatport, a title, product or album path for Traxsource, Juno Download
+and Apple, any page but the front one for other shops. One unreadable hub does not
 fail the whole dig.
 
 <!-- spec-map-block: Hypeddit -->
@@ -3513,8 +3531,8 @@ A smart link never reaches this check, because it is never selected as a gate (�
 Host routing also implements the Droploud and GateRush
 resolvers above, MediaFire page extraction, Dropbox URL rewriting, and Google
 Drive URL rewriting. Direct URLs ending in MP3, WAV, FLAC, ZIP, or AIFF are
-accepted by shape after fetch-safety validation. The resolver host table is the
-single source for `can_resolve()` and routing.
+accepted by shape after fetch-safety validation. `_resolver_for`, over the resolver host table, is the
+single source for `can_resolve()` and routing; a Google form is a page to fill in and has no resolver.
 
 <!-- spec-map-block: Network-write boundary -->
 Gate resolution sends provider-specific data only during an explicit download
@@ -4862,8 +4880,8 @@ endpoint and opens the temporary review URL returned by Soundiiz.
 
 The startup pass sends saved linked playlist URLs, including private share links, to SoundCloud only.
 It pins the current token in an isolated client for read-only requests. It stops on session change
-and leaves saved credentials and account state alone. Link hubs are resolved through manual collection
-or download flows.
+and leaves saved credentials and account state alone. For a track that is new or saved without release data it
+also opens the pages the track's own links lead to, without any account data, as an import does.
 
 Desktop update checks request the latest public release from GitHub. After user
 confirmation, a supported Linux uv installation checks PyPI for the selected

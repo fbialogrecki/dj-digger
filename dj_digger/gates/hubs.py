@@ -4,6 +4,9 @@ Extracts direct file download URLs from gate pages without requiring manual
 social media login steps.
 """
 
+import base64
+import html
+import re
 import urllib.parse
 
 import requests
@@ -18,6 +21,7 @@ from ..links import (
     host_of,
     is_hypeddit_url,
     redact_url,
+    sells_release,
     store_for_url,
 )
 from .providers import LOGGER, _inspect_hypeddit, _page_anchors
@@ -94,6 +98,32 @@ def _read_page(
     return landed, response.text
 
 
+_CODE_URL = re.compile(r"https?://[^\s\"'<>\\]+")
+
+
+def _query_addresses(url: str) -> str:
+    """What a link's query says in base64: feature.fm keeps the shop's address in ``cd`` on every domain."""
+
+    said = []
+    for _name, value in urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query):
+        if len(value) < 24:
+            continue
+        try:
+            said.append(base64.urlsafe_b64decode(value.replace(" ", "-").replace("+", "-").replace("/", "_")
+                                                 + "=" * (-len(value) % 4)).decode("utf-8", "ignore"))
+        except ValueError:
+            continue
+    return "\n".join(said)
+
+
+def _releases_in(code: str) -> list[tuple[str, str]]:
+    """The shop pages of a release or track that code names. The rest of what it names is scripts, players and menus."""
+
+    code = html.unescape(code).replace("\\/", "/").replace("\\u002F", "/").replace("\\u0026", "&")
+    return [(url, host_of(url)) for url in dict.fromkeys(_CODE_URL.findall(code))
+            if len(url) <= 2048 and is_fetchable(url) and sells_release(url)]
+
+
 def _unwrap_hub_links(
     session: requests.Session,
     landed: str,
@@ -129,6 +159,10 @@ def _unwrap_hub_links(
                 stream=True,
             )
             location = hop.headers.get("Location", "")
+            if not location and store_for_url(landed) == "smartlink" and hop.status_code == 200:
+                # found.ee forwards by script; the page names where to as its og:url.
+                target = BeautifulSoup(hop.text, "html.parser").select_one('meta[property="og:url"]')
+                location = str(target.get("content") or "") if target else ""
             hop.close()
         except requests.RequestException:
             continue
@@ -178,6 +212,11 @@ def inspect_link_page(
     if page is None:
         return None
     landed, text = page
+    if store_for_url(landed) in SHOP_CATEGORIES:
+        # A short link straight to a shop: that one address is all it says, and nothing if it is the shop's front
+        # page. The page's own menus and recommendations are not links of this track.
+        shops = ((landed, host_of(landed)),) if sells_release(landed) else ()
+        return LinkPageInspection(shops, recognized=bool(shops))
     if text is None:
         return LinkPageInspection()
 
@@ -188,6 +227,12 @@ def inspect_link_page(
     found: list[tuple[str, str]] = list(hypeddit.shops) if hypeddit else []
     gate_urls = hypeddit.nested_gates if hypeddit else ()
     seen = {*(href for href, _label in found), *gate_urls}
+    smart = hypeddit is None and "smartlink" in (store_for_url(url), store_for_url(landed))
+    if hypeddit is None:
+        packed = _releases_in("\n".join(_query_addresses(str(a["href"])) for a in soup.select("a[href*='?']")))
+        smart = smart or bool(packed)
+        found.extend(packed or (_releases_in(text) if smart else ()))
+        seen.update(href for href, _label in found)
     found.extend(_unwrap_hub_links(session, landed, soup, timeout, seen))
 
     # A shop linked both directly and through a wrapper is still one shop.
@@ -195,13 +240,14 @@ def inspect_link_page(
     for pair in found:
         unique.setdefault(pair[0], pair)
     keep_original, recognized = _classify_link_page(soup, hypeddit, bool(unique))
-    if hypeddit is None and "smartlink" in (store_for_url(url), store_for_url(landed)):
+    if smart:
         # A smart link's "Download" is the iTunes or Beatport button, never a free file.
         keep_original, recognized = False, bool(unique)
-    if hypeddit and hypeddit.kind in {"gate", "hybrid", "challenge"} and store_for_url(url) == "smartlink":
-        # A short link straight to a Hypeddit gate: the gate is the route, the smart link never is.
+    short = store_for_url(url) != "gate"
+    if hypeddit and hypeddit.kind in {"gate", "hybrid", "challenge"} and short:
+        # A short link straight to a Hypeddit gate: the gate is the route, the short link never is.
         gate_urls = (*gate_urls, landed)
-    elif hypeddit is None and store_for_url(url) == "smartlink" and (
+    elif hypeddit is None and short and (
             browser_gate_site(landed) and urllib.parse.urlsplit(landed).path.strip("/")):
         gate_urls = (*gate_urls, landed)  # the same for Droploud and GateRush
     return LinkPageInspection(

@@ -513,7 +513,7 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
         def session_guard():
             return self.services.guard_soundcloud_session(client, token, self.refresh_cancel)
 
-        with SavedSetClient(client, token, check) as reader:
+        with SavedSetClient(client, token, check, self.refresh_cancel) as reader:
             yield confirmed, lambda identity, group: self.io(
                 refresh_saved_group, reader, self.services.state.db, group, identity, groups, confirmed, generations,
                 session_guard, **options)

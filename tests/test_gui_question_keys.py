@@ -88,8 +88,9 @@ def test_a_long_list_builds_only_the_rows_in_view_and_keeps_one_tab_stop(window)
     # end. So the scroll is read once a frame is drawn, and it shows the last row whole.
     settle(win)
     view = qt.find(win.contentItem(), "list-ids")
+    assert qt.wait(lambda: view.property("contentY") + view.height()
+                   == view.property("originY") + view.property("contentHeight"))
     y = view.property("contentY")
-    assert y + view.height() == view.property("originY") + view.property("contentHeight")
     # Worker and player updates while the question waits leave the ticks, the keyboard and the scroll where they are.
     for kind, values in [("audio", dict(key="", playing=False)), ("account", dict(signedIn=True, name="dj", browser="Chromium")),
                          ("busy", dict(value=True, text="Scanning"))]:

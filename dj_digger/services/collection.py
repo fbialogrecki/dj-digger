@@ -156,7 +156,7 @@ def _expand_one(
     )
     hub_timeout = (HUB_CONNECT_TIMEOUT, timeout)
     try:
-        for url in links.hub_links(track):
+        for url in links.hub_links(track) or links.described_hubs(track):
             check_cancelled(cancel)
             if dead.written_off(url):
                 continue
@@ -181,8 +181,9 @@ def _expand_one(
                 track.extra_links = [pair for pair in track.extra_links if pair[0] != url]
                 if track.extra_links != old_links:
                     changed = True
-                if url in track.description:
-                    track.description = track.description.replace(url, "")
+                written = url if url in track.description else url.removeprefix("https://")
+                if written in track.description:
+                    track.description = track.description.replace(written, "")
                     changed = True
     finally:
         session.close()
@@ -202,7 +203,7 @@ def expand_link_hubs(
     purchase links are all recognised shops costs nothing here.
     """
 
-    pending = [track for track in tracks if links.hub_links(track)]
+    pending = [track for track in tracks if links.hub_links(track) or links.described_hubs(track)]
     if not pending:
         return 0
 

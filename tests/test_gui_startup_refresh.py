@@ -39,7 +39,7 @@ SOURCES = [f'{PROFILE}/sets/set-{i}' for i in range(1, 6)]
 
 
 def track(i):
-    return Track(f'Cached {i}', f'{PROFILE}/track-{i}', id=i)
+    return Track(f'Cached {i}', f'{PROFILE}/track-{i}', id=i, release_artist='')
 
 
 def playlist(identifier, ids=(1, 2), **fields):
@@ -1415,6 +1415,42 @@ def test_page_hint_pulls_only_that_saved_set_once_and_keeps_local_edits(library,
         assert [(f["unit"], f["done"], f["total"]) for f in finals] == [("playlists", 1, 1)]
         assert db.load_crate(SOURCES[1]) == other
         assert [kind for kind, _ in emitted].count('sidebar') == 2
+
+
+def test_tracks_saved_without_release_data_are_read_once_more_and_keep_what_only_the_copy_knows(library, monkeypatch):
+    db, seed, start = library
+    seed(SOURCES[0], 1)
+    record = db.load_crate(SOURCES[0])
+    shop, menu = ['https://label.bandcamp.com/track/a', 'Buy'], ['https://bandcamp.com/settings', '']
+    record['tracks'][0].update(release_artist=None, local_path='/music/a.wav', bpm=140.0, key_signature='Am',
+                               comment='mine', extra_links=[shop, menu], downloadable=True)
+    db.save_crate(record)
+    monkeypatch.setattr(desktop, 'CHANGED_QUIET', 0.05)
+    asked = []
+
+    def get(startup, url, request):
+        asked.append(url)
+        if url == f'{soundcloud.API_ROOT}/tracks':
+            assert request['params']['ids'] == '1'
+            return metadata('1', purchase_url='https://gone.example/hub', bpm=None,
+                            publisher_metadata={'isrc': 'GBWZD1204404', 'artist': 'Kiasmos'})
+        if url.startswith('https://gone.example/'):
+            raise requests.ConnectionError('gone')
+        return playlist(1)
+
+    with start(get) as (backend, _, settle, _):
+        settle()
+        saved = db.load_crate(SOURCES[0])['tracks']
+        assert saved[1] == record['tracks'][1]
+        row = saved[0]
+        assert (row['title'], row['isrc'], row['release_artist'], row['downloadable']) == (
+            'Remote 1', 'GBWZD1204404', 'Kiasmos', False)
+        assert (row['local_path'], row['bpm'], row['key_signature'], row['comment']) == ('/music/a.wav', 140.0, 'Am', 'mine')
+        assert (row['purchase_url'], row['extra_links']) == ('https://gone.example/hub', [shop])
+        asked.clear()
+        backend.submit('playlist_changed', {'url': SOURCES[0]})
+        settle()
+        assert asked == [f'{soundcloud.API_ROOT}/resolve']  # once is enough
 
 
 def test_page_hint_after_the_startup_pass_pulls(library, monkeypatch):
