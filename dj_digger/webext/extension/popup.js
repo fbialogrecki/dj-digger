@@ -75,23 +75,21 @@ function ramp(first, second) {
       .map((c) => Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)));
   });
 }
+// stopAt() in Main.qml: the two colours stay pure at the ends and the middle hue only joins them.
+function stopAt(i) {
+  const u = i / 32 - 1;
+  return 0.5 + 0.1125 * (u + u ** 5);
+}
 // The rings of the main buttons, in the same blend.
-const ring = (first, second) => `linear-gradient(135deg, ${ramp(first, second).filter((_, i) => i % 8 === 0).map((c) => `rgb(${c})`)})`;
-// Backdrop in Main.qml: the two colours blended along a seeded line, their middle tone pooled around a seeded spot.
+const ring = (first, second) => `linear-gradient(135deg, ${ramp(first, second).map((c, i) => `rgb(${c}) ${100 * stopAt(i)}%`).filter((_, i) => i % 8 === 0)})`;
+// Backdrop in Main.qml: the two colours, half of the square each, meeting across its centre at a seeded angle.
 function drawBackdrop(seed, first, second) {
   const [ctx, w] = canvas2d($("backdrop"));
   const random = seeded(seed), colors = ramp(first, second);
   const angle = random() * Math.PI * 2, dx = (Math.cos(angle) * w) / 2, dy = (Math.sin(angle) * w) / 2;
   const line = ctx.createLinearGradient(w / 2 - dx, w / 2 - dy, w / 2 + dx, w / 2 + dy);
-  const from = random() * 0.35, to = 0.65 + random() * 0.35;
-  for (let i = 0; i <= 64; i += 8) line.addColorStop(from + ((to - from) * i) / 64, `rgb(${colors[i]})`);
+  for (let i = 0; i <= 64; i += 8) line.addColorStop(stopAt(i), `rgb(${colors[i]})`);
   ctx.fillStyle = line;
-  ctx.fillRect(0, 0, w, w);
-  const x = random() * w, y = random() * w;
-  const spot = ctx.createRadialGradient(x, y, 0, x, y, w * (0.3 + random() * 0.4));
-  spot.addColorStop(0, `rgb(${colors[32]})`);
-  spot.addColorStop(1, `rgba(${colors[32]},0)`);
-  ctx.fillStyle = spot;
   ctx.fillRect(0, 0, w, w);
 }
 // The trackCode canvas in Main.qml: radial strokes and dots from the label to the rim.

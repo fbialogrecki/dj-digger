@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-23 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.7.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5409<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5411<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,7 +53,7 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2257 |
+| 3 | User-visible capabilities | 225–2259 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–284 |
 | 3.3 | ↳ Track statuses | 285–326 |
@@ -61,60 +61,60 @@ text is never promoted into the map.
 | 3.5 | ↳ Downloads and local-file matching | 583–809 |
 | 3.6 | ↳ Store purchase assistance | 810–977 |
 | 3.7 | ↳ Local library, analysis and audio export | 978–1330 |
-| 3.8 | ↳ Qt Quick desktop | 1331–2257 |
-| 4 | System context and data flow | 2258–2310 |
-| 4.1 | ↳ Context diagram | 2260–2287 |
-| 4.2 | ↳ Collection-to-library flow | 2288–2310 |
-| 5 | Repository layout and component ownership | 2311–2417 |
-| 5.1 | ↳ Entry, orchestration, and models | 2313–2328 |
-| 5.2 | ↳ Network and external-system adapters | 2329–2367 |
-| 5.3 | ↳ Persistence, local media, and UI | 2368–2417 |
-| 6 | Runtime architecture and environments | 2418–2669 |
-| 6.1 | ↳ Runtime and dependencies | 2420–2448 |
-| 6.2 | ↳ Concurrency and lifecycle | 2449–2616 |
-| 6.3 | ↳ Local paths and environment variables | 2617–2669 |
-| 7 | Data model and persistence | 2670–2926 |
-| 7.1 | ↳ Domain objects and identity | 2672–2709 |
-| 7.2 | ↳ SQLite schema and invariants | 2710–2821 |
-| 7.3 | ↳ Crate persistence and deletion | 2822–2853 |
-| 7.4 | ↳ Configuration and credential stores | 2854–2926 |
-| 8 | Public interfaces and contracts | 2927–3106 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2929–2994 |
-| 8.2 | ↳ JSON and CSV summary input | 2995–3091 |
-| 8.3 | ↳ URL-opening contract | 3092–3106 |
-| 9 | Authentication and authorization | 3107–3212 |
-| 9.1 | ↳ SoundCloud authentication | 3109–3160 |
-| 9.2 | ↳ Gate action consent | 3161–3191 |
-| 9.3 | ↳ YouTube desktop authorization | 3192–3212 |
-| 10 | External integrations | 3213–4418 |
-| 10.1 | ↳ SoundCloud API and media | 3215–3282 |
-| 10.2 | ↳ Link hubs and download gates | 3283–3520 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3297–3423 |
-| 10.2 · block | ↳ ↳ ToneDen | 3425–3489 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3491–3500 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3502–3520 |
-| 10.3 | ↳ Browsers and clipboard | 3521–4233 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4234–4371 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4372–4418 |
-| 11 | Security requirements and threat model | 4419–4729 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4421–4439 |
-| 11.2 | ↳ Secret and personal-data handling | 4440–4458 |
-| 11.3 | ↳ File and mutation safety | 4459–4504 |
-| 11.4 | ↳ Browser-extension trust boundary | 4505–4729 |
-| 12 | Privacy, lifecycle, and retention | 4730–4886 |
-| 12.1 | ↳ Data stored locally | 4732–4791 |
-| 12.2 | ↳ Data sent to third parties | 4792–4855 |
-| 12.3 | ↳ User-controlled deletion | 4856–4886 |
-| 13 | Failure behavior and current limitations | 4887–5090 |
-| 13.1 | ↳ Error isolation and reporting | 4889–4926 |
-| 13.2 | ↳ Confirmed limitations | 4927–5090 |
-| 14 | Verification, CI, and release | 5091–5357 |
-| 14.1 | ↳ Offline and live test suites | 5093–5187 |
-| 14.2 | ↳ Continuous integration and publishing | 5188–5340 |
-| 14.3 | ↳ Specification-map verification | 5341–5357 |
-| 15 | References | 5358–5409 |
-| 15.1 | ↳ Primary implementation evidence | 5360–5391 |
-| 15.2 | ↳ User and historical documentation | 5392–5409 |
+| 3.8 | ↳ Qt Quick desktop | 1331–2259 |
+| 4 | System context and data flow | 2260–2312 |
+| 4.1 | ↳ Context diagram | 2262–2289 |
+| 4.2 | ↳ Collection-to-library flow | 2290–2312 |
+| 5 | Repository layout and component ownership | 2313–2419 |
+| 5.1 | ↳ Entry, orchestration, and models | 2315–2330 |
+| 5.2 | ↳ Network and external-system adapters | 2331–2369 |
+| 5.3 | ↳ Persistence, local media, and UI | 2370–2419 |
+| 6 | Runtime architecture and environments | 2420–2671 |
+| 6.1 | ↳ Runtime and dependencies | 2422–2450 |
+| 6.2 | ↳ Concurrency and lifecycle | 2451–2618 |
+| 6.3 | ↳ Local paths and environment variables | 2619–2671 |
+| 7 | Data model and persistence | 2672–2928 |
+| 7.1 | ↳ Domain objects and identity | 2674–2711 |
+| 7.2 | ↳ SQLite schema and invariants | 2712–2823 |
+| 7.3 | ↳ Crate persistence and deletion | 2824–2855 |
+| 7.4 | ↳ Configuration and credential stores | 2856–2928 |
+| 8 | Public interfaces and contracts | 2929–3108 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2931–2996 |
+| 8.2 | ↳ JSON and CSV summary input | 2997–3093 |
+| 8.3 | ↳ URL-opening contract | 3094–3108 |
+| 9 | Authentication and authorization | 3109–3214 |
+| 9.1 | ↳ SoundCloud authentication | 3111–3162 |
+| 9.2 | ↳ Gate action consent | 3163–3193 |
+| 9.3 | ↳ YouTube desktop authorization | 3194–3214 |
+| 10 | External integrations | 3215–4420 |
+| 10.1 | ↳ SoundCloud API and media | 3217–3284 |
+| 10.2 | ↳ Link hubs and download gates | 3285–3522 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3299–3425 |
+| 10.2 · block | ↳ ↳ ToneDen | 3427–3491 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3493–3502 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3504–3522 |
+| 10.3 | ↳ Browsers and clipboard | 3523–4235 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4236–4373 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4374–4420 |
+| 11 | Security requirements and threat model | 4421–4731 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4423–4441 |
+| 11.2 | ↳ Secret and personal-data handling | 4442–4460 |
+| 11.3 | ↳ File and mutation safety | 4461–4506 |
+| 11.4 | ↳ Browser-extension trust boundary | 4507–4731 |
+| 12 | Privacy, lifecycle, and retention | 4732–4888 |
+| 12.1 | ↳ Data stored locally | 4734–4793 |
+| 12.2 | ↳ Data sent to third parties | 4794–4857 |
+| 12.3 | ↳ User-controlled deletion | 4858–4888 |
+| 13 | Failure behavior and current limitations | 4889–5092 |
+| 13.1 | ↳ Error isolation and reporting | 4891–4928 |
+| 13.2 | ↳ Confirmed limitations | 4929–5092 |
+| 14 | Verification, CI, and release | 5093–5359 |
+| 14.1 | ↳ Offline and live test suites | 5095–5189 |
+| 14.2 | ↳ Continuous integration and publishing | 5190–5342 |
+| 14.3 | ↳ Specification-map verification | 5343–5359 |
+| 15 | References | 5360–5411 |
+| 15.1 | ↳ Primary implementation evidence | 5362–5393 |
+| 15.2 | ↳ User and historical documentation | 5394–5411 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -1338,12 +1338,15 @@ from the bottom edge of its panel, never mirrored, filling the space down to the
 transport row; the desktop uses the same averaged, normalized envelope and
 level curve in `waveform.py`. Desktop bars share one vertical gradient from the
 first to the second resting colour of the colour pair chosen in Preferences → Colours,
-bottom to top of the panel. Every blend of a pair (these bars, their neon copy, the
+bottom to top. Its middle lies where it halves the painted area of the track's bars, not at half the
+panel, so both colours show equally however low the bars are; while bars blend, it glides along. Every blend of a pair (these bars, their neon copy, the
 volume fill and the artwork backdrop) follows `ramp()` in `Main.qml`: 65 steps in OKLCH
 instead of RGB, through a middle hue. That is the nearer one, or, for hues over 140° apart, the
 one closer to violet-blue (270°), so far hues meet in a colour instead of grey or mustard;
 chroma dips by up to half in the middle as the hues move apart, and relative luminance runs
 straight between the ends, so every step keeps the contrast and luminance-step limits both ends keep.
+`stopAt()` places the steps along every gradient: each of the two colours stays pure over 27.5 % at its
+end and they turn within the 45 % between, fastest through the middle hue, which takes about an eighth.
 The unplayed layer
 draws it with reduced opacity (0.38 dark theme, 0.45 light theme), and a 2 px
 playhead in the foreground colour is placed at subpixel precision.
@@ -1418,8 +1421,7 @@ The loaded track fills a Now playing header in the player panel: a large title,
 beneath it the artist followed directly by the BPM and key chips, and generated artwork: a record on a backdrop
 that is always the two resting colours of the chosen pair, laid out from a hash
 of the track key by a seeded generator (mulberry32): a `ramp()` blend at a random
-angle, each end held for a random stretch, plus a radial pool of the ramp's middle
-tone at a random spot, so tracks differ only in layout. It is painted on a
+angle through the centre, so each colour takes half and tracks differ only in layout. It is painted on a
 `Canvas` once per track, pair, theme and size; the kick layer is a second
 canvas with the same layout in the peak colours. The record is a flat near-black
 (`#0c0c0e`) with a label, 42 % of its width, in one of the two colours (chosen by the hash) darkened by 25 %; the record never
@@ -3603,7 +3605,7 @@ key), `artwork` (a 192 px JPEG `data:` URL, left out above 48 KB), `jobs` (`busy
 question, else 0) and, once the window has reported them, `colors` (the pair's four
 colours) and `dark`. The panel draws the desktop's record from them: the backdrop, the
 barcode and the label colour come from the seed, blended with a copy of the desktop's
-`ramp()` (§3.8), as are the rings of its main buttons; the artwork sits on the label, and the
+`ramp()` and `stopAt()` (§3.8), as are the rings of its main buttons; the artwork sits on the label, and the
 record turns while playing (still under `prefers-reduced-motion`); a seek bar runs its
 own clock from `position` + (now − `at`) while playing and shows elapsed / total time.
 While the desktop is paused, empty, or disconnected, the popup's

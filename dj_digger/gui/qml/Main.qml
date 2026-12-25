@@ -1374,15 +1374,18 @@ ApplicationWindow {
     }
     // The resting bars' gradient behind the moving ones, foot at the bottom, at paintBars' own stops.
     component RestGradient: Gradient {
-        GradientStop { position: 0; color: root.restRamp[64] }
-        GradientStop { position: .125; color: root.restRamp[56] }
-        GradientStop { position: .25; color: root.restRamp[48] }
-        GradientStop { position: .375; color: root.restRamp[40] }
-        GradientStop { position: .5; color: root.restRamp[32] }
-        GradientStop { position: .625; color: root.restRamp[24] }
-        GradientStop { position: .75; color: root.restRamp[16] }
-        GradientStop { position: .875; color: root.restRamp[8] }
-        GradientStop { position: 1; color: root.restRamp[0] }
+        id: restGradient
+        // The share of the height it runs over, from the foot; the second colour fills the rest.
+        property real span: 1
+        GradientStop { position: 1 - restGradient.span * root.stopAt(64); color: root.restRamp[64] }
+        GradientStop { position: 1 - restGradient.span * root.stopAt(56); color: root.restRamp[56] }
+        GradientStop { position: 1 - restGradient.span * root.stopAt(48); color: root.restRamp[48] }
+        GradientStop { position: 1 - restGradient.span * root.stopAt(40); color: root.restRamp[40] }
+        GradientStop { position: 1 - restGradient.span * root.stopAt(32); color: root.restRamp[32] }
+        GradientStop { position: 1 - restGradient.span * root.stopAt(24); color: root.restRamp[24] }
+        GradientStop { position: 1 - restGradient.span * root.stopAt(16); color: root.restRamp[16] }
+        GradientStop { position: 1 - restGradient.span * root.stopAt(8); color: root.restRamp[8] }
+        GradientStop { position: 1 - restGradient.span * root.stopAt(0); color: root.restRamp[0] }
     }
     // One layer of waveform bars; the played layer is the same painting clipped to the progress.
     component WaveformBars: Canvas {
@@ -1418,9 +1421,8 @@ ApplicationWindow {
         ToolTip.visible: match && chipHover.hovered; ToolTip.delay: root.tipDelay; ToolTip.text: qsTr("Mixes with the playing track")
         HoverHandler { id: chipHover }
     }
-    // Two colours laid out from the track hash: blended along a line at a random angle,
-    // each end held for a random stretch, with their middle tone pooled around a random spot, so
-    // no two tracks share a backdrop. Only the loading layer turns.
+    // Two colours, half of the square each, meeting across its centre at an angle from the track hash.
+    // Only the loading layer turns.
     component Backdrop: Canvas {
         property int code: 0
         property real phase: 0
@@ -1436,16 +1438,9 @@ ApplicationWindow {
             let angle = phase + random() * Math.PI * 2, dx = Math.cos(angle) * width / 2, dy = Math.sin(angle) * height / 2
             let line = ctx.createLinearGradient(width / 2 - dx, height / 2 - dy, width / 2 + dx, height / 2 + dy)
             // Read once: every read of the property copies the whole list.
-            let colors = ramp, from = random() * .35, to = .65 + random() * .35
-            for (let i = 0; i <= 64; i += 8) line.addColorStop(from + (to - from) * i / 64, colors[i])
+            let colors = ramp
+            for (let i = 0; i <= 64; i += 8) line.addColorStop(root.stopAt(i), colors[i])
             ctx.fillStyle = line
-            ctx.fillRect(0, 0, width, height)
-            // The pool is the middle tone, near both ends: one end laid over the other would grey between them.
-            let pool = colors[32], x = random() * width, y = random() * height
-            let spot = ctx.createRadialGradient(x, y, 0, x, y, width * (.3 + random() * .4))
-            spot.addColorStop(0, pool)
-            spot.addColorStop(1, Qt.rgba(pool.r, pool.g, pool.b, 0))
-            ctx.fillStyle = spot
             ctx.fillRect(0, 0, width, height)
         }
     }
@@ -1641,6 +1636,12 @@ ApplicationWindow {
             steps.push(Qt.rgba(encode(Y + (r - Y) * fit), encode(Y + (g - Y) * fit), encode(Y + (b - Y) * fit), 1))
         }
         return steps
+    }
+    // Where step i of a ramp sits along a gradient: the two colours stay pure on 27 % at each end and turn
+    // in the 45 % between, fastest through the middle hue, which only joins them. popup.js has the same function.
+    function stopAt(i) {
+        let u = i / 32 - 1
+        return .5 + .1125 * (u + u ** 5)
     }
     // The same hue, more saturated and lighter: a kick makes a colour glow without
     // washing it out. A red (from 70 % of linear R+G+B) only lightens, and less, so
@@ -2259,6 +2260,25 @@ ApplicationWindow {
                         property real blend: 1
                         property var blendFrom: []
                         property var shown: []
+                        // How much of the height the gradient runs over: the colours meet where they halve the
+                        // painted area, since most bars are low and a middle at half the height left them mostly
+                        // the first colour. It glides with the blend.
+                        property real spanFrom: 1
+                        readonly property real spanTo: balance(ready ? levels : noiseShape.map(s => s[4] / 2))
+                        readonly property real span: spanFrom + (spanTo - spanFrom) * blend
+                        onSpanChanged: if (!moving) repaint()
+                        // Twice the height that has as much bar under it as over it.
+                        function balance(values) {
+                            let low = 0, high = 1, half = 0
+                            for (let i = 0; i < values.length; i++) half += values[i] / 2
+                            if (!(half > 0)) return 1
+                            for (let step = 0; step < 12; step++) {
+                                let middle = (low + high) / 2, under = 0
+                                for (let i = 0; i < values.length; i++) under += Math.min(values[i], middle)
+                                if (under < half) low = middle; else high = middle
+                            }
+                            return 2 * high
+                        }
                         // While the bars move (noise, or blending into or out of it) they are drawn by noiseBars,
                         // plain rectangles the GPU batches; the canvas only paints the settled waveform. Repainting
                         // the gradient canvas every frame kept a whole CPU core busy at 60 fps.
@@ -2285,6 +2305,7 @@ ApplicationWindow {
                             }
                             blendAnimation.stop()
                             blendFrom = shown
+                            spanFrom = balance(shown)
                             if (root.motion) {
                                 blendAnimation.duration = ready ? 700 : 450
                                 blendAnimation.restart()
@@ -2360,9 +2381,9 @@ ApplicationWindow {
                         Timer { id: pendingTimer; interval: 1500; onTriggered: waveform.pending = -1 }
                         function paintBars(ctx, width, height, played, neon) {
                             ctx.reset()
-                            // Raspberry at the foot of every bar rising into blue at the top of the panel.
-                            let rise = ctx.createLinearGradient(0, height, 0, 0), ramp = neon ? root.neonRamp : root.restRamp
-                            for (let i = 0; i <= 64; i += 8) rise.addColorStop(i / 64, ramp[i])
+                            // The first colour at the foot of every bar, rising into the second.
+                            let rise = ctx.createLinearGradient(0, height, 0, height * (1 - span)), ramp = neon ? root.neonRamp : root.restRamp
+                            for (let i = 0; i <= 64; i += 8) rise.addColorStop(root.stopAt(i), ramp[i])
                             ctx.fillStyle = rise
                             ctx.globalAlpha = played ? 1 : root.dark ? .38 : .45
                             let count = ready && levels.length ? levels.length : columns, step = width / count
@@ -2393,7 +2414,7 @@ ApplicationWindow {
                             }
                             Rectangle {
                                 anchors.fill: parent; opacity: root.dark ? .38 : .45
-                                gradient: RestGradient {}
+                                gradient: RestGradient { span: waveform.span }
                             }
                             // Left of the playhead the moving bars are lit like the settled played side; the
                             // covers below mask both layers, so the edge moves with no extra work per bar.
@@ -2403,7 +2424,7 @@ ApplicationWindow {
                                 visible: root.loaded && width > 0
                                 Rectangle {
                                     width: noiseBars.width; height: parent.height
-                                    gradient: RestGradient {}
+                                    gradient: RestGradient { span: waveform.span }
                                 }
                             }
                             // The covers outlive the settled waveform, so a track change reuses them. Building a few

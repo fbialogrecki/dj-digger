@@ -5,7 +5,7 @@
   --hover: #d6dae1; --press: #c1c6cf; --disabled: #9a9da5; --ok: #1a7f37; --bad: #b0175d;
   --c1: #ff2187; --c2: #4d77ff; --c3: #ff0094; --c4: #42b1ff;
   /* The pair blended for the button rings; popup.js replaces both with its own ramp. */
-  --ring: linear-gradient(135deg in oklch, var(--c1), var(--c2)); --ring-lit: linear-gradient(135deg in oklch, var(--c3), var(--c4));
+  --ring: linear-gradient(135deg in oklch, var(--c1) 27.5%, var(--c2) 72.5%); --ring-lit: linear-gradient(135deg in oklch, var(--c3) 27.5%, var(--c4) 72.5%);
   color-scheme: light;
 }
 :root[data-theme="dark"] {

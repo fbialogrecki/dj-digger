@@ -1694,9 +1694,6 @@ def test_every_step_of_a_pairs_gradient_stays_clean_readable_and_safe(ui):
         r, g, b = (c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in (color.redF(), color.greenF(), color.blueF()))
         return r / (r + g + b)
 
-    def over(color, base, alpha):
-        return QColor.fromRgbF(*(a * alpha + b * (1 - alpha) for a, b in zip(color.getRgbF()[:3], base.getRgbF()[:3], strict=True)))
-
     popup = {}
     for theme in ('dark', 'light'):
         window.setProperty('themeChoice', theme)
@@ -1714,19 +1711,33 @@ def test_every_step_of_a_pairs_gradient_stays_clean_readable_and_safe(ui):
             assert min(qt.contrast(c, window.property(surface)) for c in rest for surface in ('panel', 'bg')) >= 3, where
             if theme == 'dark':
                 assert all(qt.luminance(n) >= 2 * qt.luminance(r) for r, n in zip(rest, neon, strict=True)), where
-            # The artwork's peak, under its pool of the middle tone too.
-            for alpha in (0, .25, .5, .75):
-                assert max(abs(qt.luminance(over(peak[32], p, alpha)) - qt.luminance(over(rest[32], r, alpha)))
-                           for r, p in zip(rest[::4], peak[::4], strict=True)) < .1, where
+            assert max(abs(qt.luminance(p) - qt.luminance(r)) for r, p in zip(rest, peak, strict=True)) < .1, where
+    # The pair's own colours fill most of a gradient; the hues between them only join them.
+    stops = json.loads(qml('JSON.stringify(Array.from({length: 65}, (_, i) => stopAt(i)))'))
+    assert stops == sorted(stops) and stops[0] + 1 - stops[-1] > .5 and stops[48] - stops[16] < .15
     # The extension's panel blends the same way.
     if node := shutil.which('node'):
         source = Path('dj_digger/webext/extension/popup.js').read_text(encoding='utf-8')
         body = source[source.index('function ramp('):source.index('// The rings of the main buttons')]
-        script = f'{body}; console.log(JSON.stringify({json.dumps(list(popup))}.map((pair) => ramp(...pair.split(" ")))))'
-        found = json.loads(subprocess.run([node, '-e', script], capture_output=True, text=True, check=True).stdout)
+        script = f'{body}; console.log(JSON.stringify([{json.dumps(list(popup))}.map((pair) => ramp(...pair.split(" "))), Array.from({{length: 65}}, (_, i) => stopAt(i))]))'
+        found, places = json.loads(subprocess.run([node, '-e', script], capture_output=True, text=True, check=True).stdout)
+        assert places == pytest.approx(stops)
         for wanted, steps in zip(popup.values(), found, strict=True):
             assert all(abs(a - b) <= 1 for name, step in zip(wanted, steps, strict=True)
                        for a, b in zip(QColor(name).getRgb()[:3], step, strict=True))
+
+
+def test_both_colours_of_the_pair_take_the_same_share_of_the_bars(ui):
+    """The gradient turns where it halves the painted bars, not at half the panel that low bars never reach."""
+    wave = ui.item('waveform')
+    assert qt.qml(wave, 'balance([1, 1])') == pytest.approx(1, abs=.01)  # full bars: half the height
+    assert qt.qml(wave, 'balance([0, 0])') == qt.qml(wave, 'balance([])') == 1
+    ui.bridge.receive('audio', dict(key='a', title='Alpha', playing=False, duration=180, position=0, playbackId='a'))
+    for samples in ([1000] * 1024, [300] * 1024, ([1000] + [150] * 7) * 128, [i for i in range(1024)]):
+        ui.bridge.receive('waveform', dict(key='a', samples=samples))
+        ui.settle()
+        levels, middle = json.loads(qt.qml(wave, 'JSON.stringify(Array.from(levels))')), wave.property('span') / 2
+        assert sum(min(level, middle) for level in levels) == pytest.approx(sum(levels) / 2, rel=.01)
 
 
 def local_view(ui, *titles, generation=1):
