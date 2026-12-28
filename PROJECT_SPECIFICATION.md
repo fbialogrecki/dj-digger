@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-25 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.7.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5531<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5533<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -86,35 +86,35 @@ text is never promoted into the map.
 | 9.1 | ↳ SoundCloud authentication | 3170–3226 |
 | 9.2 | ↳ Gate action consent | 3227–3257 |
 | 9.3 | ↳ YouTube desktop authorization | 3258–3278 |
-| 10 | External integrations | 3279–4525 |
-| 10.1 | ↳ SoundCloud API and media | 3281–3351 |
-| 10.2 | ↳ Link hubs and download gates | 3352–3604 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3374–3500 |
-| 10.2 · block | ↳ ↳ ToneDen | 3502–3566 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3568–3584 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3586–3604 |
-| 10.3 | ↳ Browsers and clipboard | 3605–4327 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4328–4478 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4479–4525 |
-| 11 | Security requirements and threat model | 4526–4846 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4528–4546 |
-| 11.2 | ↳ Secret and personal-data handling | 4547–4565 |
-| 11.3 | ↳ File and mutation safety | 4566–4611 |
-| 11.4 | ↳ Browser-extension trust boundary | 4612–4846 |
-| 12 | Privacy, lifecycle, and retention | 4847–5006 |
-| 12.1 | ↳ Data stored locally | 4849–4908 |
-| 12.2 | ↳ Data sent to third parties | 4909–4975 |
-| 12.3 | ↳ User-controlled deletion | 4976–5006 |
-| 13 | Failure behavior and current limitations | 5007–5212 |
-| 13.1 | ↳ Error isolation and reporting | 5009–5046 |
-| 13.2 | ↳ Confirmed limitations | 5047–5212 |
-| 14 | Verification, CI, and release | 5213–5479 |
-| 14.1 | ↳ Offline and live test suites | 5215–5309 |
-| 14.2 | ↳ Continuous integration and publishing | 5310–5462 |
-| 14.3 | ↳ Specification-map verification | 5463–5479 |
-| 15 | References | 5480–5531 |
-| 15.1 | ↳ Primary implementation evidence | 5482–5513 |
-| 15.2 | ↳ User and historical documentation | 5514–5531 |
+| 10 | External integrations | 3279–4527 |
+| 10.1 | ↳ SoundCloud API and media | 3281–3352 |
+| 10.2 | ↳ Link hubs and download gates | 3353–3606 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3376–3502 |
+| 10.2 · block | ↳ ↳ ToneDen | 3504–3568 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3570–3586 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3588–3606 |
+| 10.3 | ↳ Browsers and clipboard | 3607–4329 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4330–4480 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4481–4527 |
+| 11 | Security requirements and threat model | 4528–4848 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4530–4548 |
+| 11.2 | ↳ Secret and personal-data handling | 4549–4567 |
+| 11.3 | ↳ File and mutation safety | 4568–4613 |
+| 11.4 | ↳ Browser-extension trust boundary | 4614–4848 |
+| 12 | Privacy, lifecycle, and retention | 4849–5008 |
+| 12.1 | ↳ Data stored locally | 4851–4910 |
+| 12.2 | ↳ Data sent to third parties | 4911–4977 |
+| 12.3 | ↳ User-controlled deletion | 4978–5008 |
+| 13 | Failure behavior and current limitations | 5009–5214 |
+| 13.1 | ↳ Error isolation and reporting | 5011–5048 |
+| 13.2 | ↳ Confirmed limitations | 5049–5214 |
+| 14 | Verification, CI, and release | 5215–5481 |
+| 14.1 | ↳ Offline and live test suites | 5217–5311 |
+| 14.2 | ↳ Continuous integration and publishing | 5312–5464 |
+| 14.3 | ↳ Specification-map verification | 5465–5481 |
+| 15 | References | 5482–5533 |
+| 15.1 | ↳ Primary implementation evidence | 5484–5515 |
+| 15.2 | ↳ User and historical documentation | 5516–5533 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -3287,7 +3287,8 @@ transient 5xx failures, a page size of 200, and a hydration cap of 50 IDs.
 
 The startup playlist pass resolves each saved source, checks the playlist ID and any known owner,
 and hydrates the IDs missing from its cached copy, plus, once, the tracks saved without release data (§7.1).
-It opens the link hubs of the tracks it hydrates (§10.2), with a 10-second read limit. A track read again takes
+It opens link hubs only for IDs missing from that playlist (§10.2), with a 10-second read timeout.
+Filling in release data for a saved track does not revisit external pages. A track read again takes
 SoundCloud's current fields and keeps its local file, and the BPM, key and comment SoundCloud does not give; shops and
 gates found behind its links earlier stay, except addresses that name no release. An unusable canonical URL can fall back to
 another saved URL for the same provider ID, with the verified result saved to the canonical record.
@@ -3368,7 +3369,8 @@ followed: the shop address is decoded from the base64 in their query, on any dom
 code. Addresses taken from code or a query must pass the fetch-safety check and name a release or track
 (`sells_release`): `names_release` decides for Bandcamp and Beatport, a title, product or album path for Traxsource, Juno Download
 and Apple, any page but the front one for other shops. One unreadable hub does not
-fail the whole dig.
+fail the whole dig. Hub expansion makes no automatic retries, so a shop's `Retry-After`
+cannot delay the rest of the playlist.
 
 <!-- spec-map-block: Hypeddit -->
 Hypeddit pages are classified as gate, hub, hybrid, challenge, or unknown. The
@@ -4964,7 +4966,7 @@ endpoint and opens the temporary review URL returned by Soundiiz.
 
 The startup pass sends saved linked playlist URLs, including private share links, to SoundCloud only.
 It pins the current token in an isolated client for read-only requests. It stops on session change
-and leaves saved credentials and account state alone. For a track that is new or saved without release data it
+and leaves saved credentials and account state alone. Only for a track new to that playlist does it
 also opens the pages the track's own links lead to, without any account data, as an import does.
 
 Desktop update checks request the latest public release from GitHub. After user

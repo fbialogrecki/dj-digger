@@ -144,6 +144,9 @@ def test_startup_cache_is_immediate_and_failures_share_the_cooldown(library, mon
 
     def get(startup, url, request):
         nonlocal attempts
+        if url == 'https://artist.example/link-hub':
+            assert 'Authorization' not in request['headers']
+            return FakeResponse(503, headers={'Retry-After': '3600'})
         assert startup and request['allow_redirects'] is False
         assert request['headers'] == {'Authorization': 'OAuth FIXTURE-OAUTH'}
         params = request['params']
@@ -1431,16 +1434,20 @@ def test_tracks_saved_without_release_data_are_read_once_more_and_keep_what_only
     def get(startup, url, request):
         asked.append(url)
         if url == f'{soundcloud.API_ROOT}/tracks':
-            assert request['params']['ids'] == '1'
-            return metadata('1', purchase_url='https://gone.example/hub', bpm=None,
-                            publisher_metadata={'isrc': 'GBWZD1204404', 'artist': 'Kiasmos'})
-        if url.startswith('https://gone.example/'):
-            raise requests.ConnectionError('gone')
-        return playlist(1)
+            assert request['params']['ids'] == '3,1'
+            result = metadata('3,1', purchase_url='https://gone.example/hub', bpm=None,
+                              publisher_metadata={'isrc': 'GBWZD1204404', 'artist': 'Kiasmos'})
+            result.json()[0]['purchase_url'] = 'https://new.example/hub'
+            return result
+        if url == 'https://new.example/hub':
+            return FakeResponse(text='<a href="https://label.bandcamp.com/track/new">Buy</a>')
+        return playlist(1, (1, 2, 3))
 
     with start(get) as (backend, _, settle, _):
         settle()
         saved = db.load_crate(SOURCES[0])['tracks']
+        assert asked == [f'{soundcloud.API_ROOT}/resolve', f'{soundcloud.API_ROOT}/tracks', 'https://new.example/hub']
+        assert saved[2]['extra_links'] == [['https://label.bandcamp.com/track/new', 'Buy']]
         assert saved[1] == record['tracks'][1]
         row = saved[0]
         assert (row['title'], row['isrc'], row['release_artist'], row['downloadable']) == (

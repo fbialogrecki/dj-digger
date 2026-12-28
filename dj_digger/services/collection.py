@@ -33,12 +33,6 @@ STAGE_HUBS = "Opening link hubs"
 # at a time. Kept modest: these are somebody else's servers.
 HUB_WORKERS = 8
 
-# api-v2's retry budget is not the right one for a shop page nobody has updated
-# in five years. Five connect retries against a 20 second timeout meant a single
-# dead host - smartlinks.cygnusmusic.net, in the playlist this was measured on -
-# cost around two minutes all by itself, and a big crate has several.
-HUB_RETRIES = 2
-HUB_BACKOFF = 0.3
 HUB_CONNECT_TIMEOUT = 5.0
 # After this many failures a host is written off for the rest of the dig. Two
 # rather than one: a single timeout is often the network, not the host.
@@ -150,10 +144,8 @@ def _expand_one(
     changed = False
     # One session per track rather than one shared across the pool: these pages
     # set cookies, and a shared jar would have eight gates writing to it at once.
-    # Its retry budget is the one for somebody else's shop page, not for api-v2.
-    session = soundcloud.create_requests_session(
-        max_retries=HUB_RETRIES, backoff_factor=HUB_BACKOFF
-    )
+    # A shop's Retry-After can put the whole playlist on hold for hours, outside the read timeout.
+    session = soundcloud.create_requests_session(max_retries=0)
     hub_timeout = (HUB_CONNECT_TIMEOUT, timeout)
     try:
         for url in links.hub_links(track) or links.described_hubs(track):

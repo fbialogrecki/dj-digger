@@ -1,6 +1,8 @@
 import threading
 
 import pytest
+import requests
+import urllib3
 from helpers import a_crate
 
 from dj_digger import gate_models, links
@@ -161,6 +163,27 @@ def test_a_crate_of_plain_shop_links_costs_no_requests(monkeypatch):
     shops = hub_tracks(url="https://label.bandcamp.com/track/{}")
     assert dig.expand_link_hubs(shops, on_progress=lambda *args: seen.append(args)) == 0
     assert seen == []
+
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_a_hub_cannot_put_the_whole_playlist_to_sleep(monkeypatch, status):
+    calls, waits = [], []
+
+    def unavailable(pool, conn, method, url, **kwargs):
+        calls.append(url)
+        return urllib3.HTTPResponse(status=status, headers={"Retry-After": "3600"}, body=b"")
+
+    def send(session, request, **kwargs):
+        return session.get_adapter(request.url).send(request)
+
+    monkeypatch.setattr(requests.Session, "send", send)
+    monkeypatch.setattr(urllib3.HTTPConnectionPool, "_make_request", unavailable)
+    monkeypatch.setattr(urllib3.Retry, "sleep", lambda retry, response: waits.append(retry.get_retry_after(response)))
+    [track] = hub_tracks(url="https://shop.example/link")
+    assert dig.expand_link_hubs([track]) == 0
+    assert waits == []
+    assert calls == ["/link"]
+    assert track.purchase_url == "https://shop.example/link"
 
 
 def test_a_host_that_stops_answering_is_asked_twice_and_no_more(hub_answers):

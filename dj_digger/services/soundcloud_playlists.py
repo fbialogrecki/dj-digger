@@ -126,8 +126,7 @@ def refresh_saved_group(client, db, group, identity, groups, confirmed, generati
 
 
 def _read_again(old, new):
-    """The new read of a track, with what only the saved copy knows: its file, its analysis and the shops and
-    gates found behind a link page that no longer answers."""
+    """Keep local data and previously resolved shops and gates when filling in release metadata."""
     kept = {name: old[name] for name in ('local_path', 'bpm', 'key_signature', 'comment', 'audio_format')
             if old.get(name) and not new[name]}
     held = {url for url, _ in new['extra_links']}
@@ -163,7 +162,7 @@ def _refresh_saved_set(client, db, before, candidate, identity, groups, confirme
     outdated = [i for i in dict.fromkeys(ids) if any(row.get('release_artist') is None for row in stored.get(i, ()))]
     fresh = [track for track in client.hydrate_tracks([*missing, *outdated])
              if type(track.id) is int and soundcloud.is_soundcloud_url(track.permalink_url)]
-    expand_link_hubs(fresh, timeout=HUB_TIMEOUT, cancel=client.cancel)
+    expand_link_hubs((track for track in fresh if track.id not in stored), timeout=HUB_TIMEOUT, cancel=client.cancel)
     for track in fresh:
         row = asdict(track)
         stored[track.id] = deque([_read_again(old, row) for old in stored.get(track.id, ())] or [row])
