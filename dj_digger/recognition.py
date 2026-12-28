@@ -79,10 +79,7 @@ class Recording:
         stem = Path(path).stem
         tags = data.get("tags", {})
         fp = data.get("chromaprint", {})
-        online = fp.get("recording") or {}
         codes = {recordings.isrc(tags.get("isrc") or tags.get("tsrc"))} - {""}
-        if not codes:
-            codes.update(online.get("isrcs", []))
         products = {_product(tags.get(k, "")) for k in ("url", "website", "comment", "purl")} - {""}
         if match := re.match(r"^(\d{6,10})[_ -]", stem):
             products.add("beatport:" + match[1])
@@ -91,8 +88,7 @@ class Recording:
             title = title[len(artists) + 3:]
         credits = []
         for artist, name in [(artists if sep else "", title if sep else stem),
-                             (tags.get("artist", ""), tags.get("title", "")),
-                             (online.get("artist", ""), online.get("title", ""))]:
+                             (tags.get("artist", ""), tags.get("title", ""))]:
             if name:
                 base, mix, _ = _title(name)
                 credits.append((_artists_of(artist), base, mix))
@@ -100,7 +96,7 @@ class Recording:
                    credits, codes, products, fp.get("raw", ""))
 
 
-def _metadata(db, name, row, lookup, cancel, local):
+def _metadata(db, name, row, cancel, local):
     path = Path(name)
     current = media.signature(path)
     if local and not row and path.suffix.lower() in media.FORMATS and db.media_at_identity(current):
@@ -113,20 +109,13 @@ def _metadata(db, name, row, lookup, cancel, local):
         if data["signature"] != current:
             return None
         row = db.register_media(name, current)
-    elif "chromaprint" in data and not (lookup.key and data["chromaprint"].get("raw")
-                                        and "query" not in data["chromaprint"]):
+    elif "chromaprint" in data:
         return Recording.read(name, current, data)
-    fp = data.get("chromaprint", {})
-    if data["duration"] >= 20 and ("chromaprint" not in data or (lookup.key and not fp.get("query"))):
-        try:
-            fp = recordings.fingerprint(path, cancel, compressed=bool(lookup.key))
-        except (media.MediaError, OSError, ValueError):
-            # Missing optional tool or bad audio: metadata still works, retry on a later pass.
-            pass
-        else:
-            data["chromaprint"] = fp
-    elif data["duration"] < 20:
-        data["chromaprint"] = {}
+    try:
+        data["chromaprint"] = recordings.fingerprint(path, cancel) if data["duration"] >= 20 else {}
+    except (media.MediaError, OSError, ValueError):
+        # Missing optional tool or bad audio: metadata still works, retry on a later pass.
+        pass
     if current != media.signature(path):
         return None
     if not db.update_media_metadata(row["id"], current, data):
@@ -237,14 +226,13 @@ def build_index(db, paths, tracks, observations, cancel, progress=None, *, local
     from .services.store_search import decisions
 
     index = RecordingIndex()
-    lookup = recordings.Lookup()
     rows = db.media_many(paths, by_path=True)
     for position, name in enumerate(paths, 1):
         check_cancelled(cancel)
         if progress:
             progress(position, len(paths))
         try:
-            item = _metadata(db, name, rows.get(name), lookup, cancel, local)
+            item = _metadata(db, name, rows.get(name), cancel, local)
         except (OSError, media.MediaError, ValueError, OverflowError, TypeError, KeyError):
             continue
         if item:
@@ -261,25 +249,3 @@ def build_index(db, paths, tracks, observations, cancel, progress=None, *, local
             if product := _product(result.candidates[0].url):
                 index.products[key].add(product)
     return index
-
-
-def enrich(db, index, cancel):
-    """Run after local decisions. Only an explicit application key enables outgoing requests."""
-    lookup = recordings.Lookup()
-    if not lookup.key:
-        return False
-    changed = False
-    for name, row in db.media_many(index.by_path, by_path=True).items():
-        check_cancelled(cancel)
-        item = index.by_path[name]
-        data = json.loads(row["metadata_json"])
-        fp = data.get("chromaprint", {})
-        if item.codes or not fp.get("query") or "recording" in fp or item.signature != row["signature"]:
-            continue
-        result = lookup.lookup(fp["query"], item.duration / 1000, cancel)
-        if result is None:
-            break
-        fp["recording"] = result
-        if db.update_media_metadata(row["id"], item.signature, data) and result:
-            changed = True
-    return changed

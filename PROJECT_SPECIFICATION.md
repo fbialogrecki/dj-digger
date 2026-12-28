@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-28 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.7.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5564<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5558<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -101,20 +101,20 @@ text is never promoted into the map.
 | 11.2 | ↳ Secret and personal-data handling | 4572–4590 |
 | 11.3 | ↳ File and mutation safety | 4591–4636 |
 | 11.4 | ↳ Browser-extension trust boundary | 4637–4871 |
-| 12 | Privacy, lifecycle, and retention | 4872–5039 |
+| 12 | Privacy, lifecycle, and retention | 4872–5033 |
 | 12.1 | ↳ Data stored locally | 4874–4933 |
-| 12.2 | ↳ Data sent to third parties | 4934–5008 |
-| 12.3 | ↳ User-controlled deletion | 5009–5039 |
-| 13 | Failure behavior and current limitations | 5040–5245 |
-| 13.1 | ↳ Error isolation and reporting | 5042–5079 |
-| 13.2 | ↳ Confirmed limitations | 5080–5245 |
-| 14 | Verification, CI, and release | 5246–5512 |
-| 14.1 | ↳ Offline and live test suites | 5248–5342 |
-| 14.2 | ↳ Continuous integration and publishing | 5343–5495 |
-| 14.3 | ↳ Specification-map verification | 5496–5512 |
-| 15 | References | 5513–5564 |
-| 15.1 | ↳ Primary implementation evidence | 5515–5546 |
-| 15.2 | ↳ User and historical documentation | 5547–5564 |
+| 12.2 | ↳ Data sent to third parties | 4934–5002 |
+| 12.3 | ↳ User-controlled deletion | 5003–5033 |
+| 13 | Failure behavior and current limitations | 5034–5239 |
+| 13.1 | ↳ Error isolation and reporting | 5036–5073 |
+| 13.2 | ↳ Confirmed limitations | 5074–5239 |
+| 14 | Verification, CI, and release | 5240–5506 |
+| 14.1 | ↳ Offline and live test suites | 5242–5336 |
+| 14.2 | ↳ Continuous integration and publishing | 5337–5489 |
+| 14.3 | ↳ Specification-map verification | 5490–5506 |
+| 15 | References | 5507–5558 |
+| 15.1 | ↳ Primary implementation evidence | 5509–5540 |
+| 15.2 | ↳ User and historical documentation | 5541–5558 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -832,7 +832,7 @@ agreement within 250 ms. A clearly labeled preview may instead match a longer fi
 the same artist, title and explicit mix. A shared recording or product identifier allows
 up to two seconds of variation or a longer full version of a preview. An exact filename
 can identify a track with no provider duration. Unresolved tracks keep their current status.
-Optional AcoustID and MusicBrainz lookups follow the local pass (§12.2).
+Recording identification runs entirely on the device, using only local files and data already in the library.
 
 Missing files are removed only after a complete readable parent listing on the
 known volume; inaccessible or replaced roots retain their records. Directory
@@ -2441,7 +2441,7 @@ resolved for playback separately from saved playlist data.
   status/provenance and committed caches. `crate_models.py` owns pure crate
   values/serialization; `services/library.py` owns interactive listing/loading/reset/deletion; `scanner.py` owns directory walking and filename matching.
   `recognition.py` joins local recordings to playlist tracks and `recordings.py` computes
-  audio fingerprints and handles optional provider lookups.
+  local audio fingerprints and compares them.
 - `services/runtime.py` is the lazy application composition root; its
   `connect_browser()`, called only by the desktop, starts the extension `Listener`
   and registers the host in a background thread. `instance.py` owns the
@@ -2825,8 +2825,8 @@ file assignment batches can carry revisions to reject obsolete results.
 Schema 2 additionally contains `media_files`, `media_analysis`, ordered
 `local_playlist_items`, `playlist_aliases`, `media_operations`, and `media_roots`.
 The optional `chromaprint` object in `media_files.metadata_json` caches base64-encoded
-local fingerprint words, an optional provider query fingerprint and a recording lookup
-result (including an empty result). A changed file signature invalidates the cache.
+local fingerprint words under `raw`. Older cached lookup results are ignored.
+A changed file signature invalidates the cache.
 Local playlist JSON keeps user edits while memberships refer to centrally stored
 file records. `Database.media_many(identity_only=True)` retrieves IDs, paths
 and signatures in batches of up to 500 without loading metadata or analysis.
@@ -4933,13 +4933,7 @@ as described in §3.5.
 
 ### 12.2 Data sent to third parties
 
-Local matching works offline. Setting `DJ_DIGGER_ACOUSTID_KEY` to an application key
-enables read-only identification for scanned local recordings without an ISRC. AcoustID
-receives an encoded fingerprint and duration, with the key in a request header.
-MusicBrainz receives only a validated recording UUID for a single high-scoring result.
-Neither receives paths, audio, playlist names or SoundCloud credentials. A duration
-check precedes caching the title, artists and ISRCs. Responses are size-limited,
-redirects are disabled and a provider failure stops lookups for the pass.
+File recognition sends no audio, fingerprints, paths, or metadata to external services.
 
 Connecting YouTube uses Google's browser sign-in and token exchange (§9.3).
 Playlist reads send the access token and relevant playlist and video identifiers

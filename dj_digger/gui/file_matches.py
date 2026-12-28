@@ -48,28 +48,19 @@ class FileMatches:
             handle.files(0)
             await self.io(scanner.scan, cancel=handle.cancel, progress=handle.files)
             check_cancelled(handle.cancel)
-            index = None
             if tracks and isinstance(scanner, LocalScanner):
-                index = scanner.recordings = await self.io(
+                scanner.recordings = await self.io(
                     recognition.build_index, state.db, sorted(scanner.paths), tracks, observations, handle.cancel,
                     handle.files, local=self.local)
 
-            async def link(batch):
-                if batch:
-                    await self.io(self.services.library.match_tracks, batch, scanner, observations=observations,
-                                  cancel=handle.cancel, progress=lambda n, total: handle.report('', n, total))
-                count = sum(not observations[k].path and bool(state.local_file(k)) for k in {t.key for t in batch})
-                if count or asked or any(observations[t.key].path != state.local_file(t.key) for t in batch):
-                    await self.refresh_rows()
-                if count or asked:
-                    self.send('message', dict(text='Linked your files: {0}', args=[count]) if count
-                              else dict(text='No new files found'))
-
-            await link(tracks)
-            if index and await self.io(recognition.enrich, state.db, index, handle.cancel):
-                remaining = [t for t in tracks if not state.local_file(t.key)]
-                scanner.recordings = await self.io(recognition.build_index, state.db, sorted(scanner.paths),
-                                                   remaining, observations, handle.cancel)
-                await link(remaining)
+            if tracks:
+                await self.io(self.services.library.match_tracks, tracks, scanner, observations=observations,
+                              cancel=handle.cancel, progress=lambda n, total: handle.report('', n, total))
+            count = sum(not observations[k].path and bool(state.local_file(k)) for k in {t.key for t in tracks})
+            if count or asked or any(observations[t.key].path != state.local_file(t.key) for t in tracks):
+                await self.refresh_rows()
+            if count or asked:
+                self.send('message', dict(text='Linked your files: {0}', args=[count]) if count
+                          else dict(text='No new files found'))
 
         await self.job('Scanning', work, lane='scan', background=True)

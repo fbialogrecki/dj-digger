@@ -78,7 +78,6 @@ def isolate_user_data(tmp_path, monkeypatch):
     # directory and a test's own tmp_path/"Music" are the same one there, and
     # whichever ran second failed with FileExistsError. A name no test would
     # reach for by accident keeps that from happening again.
-    monkeypatch.delenv("DJ_DIGGER_ACOUSTID_KEY", raising=False)
     scan_dir = tmp_path / "isolated-scan-root"
     scan_dir.mkdir()
     config_path = tmp_path / "config.json"

@@ -1,5 +1,4 @@
-"""Recording identity using synthetic local files and offline provider responses."""
-import json
+"""Recording identity using synthetic local files."""
 import random
 import shutil
 import threading
@@ -9,14 +8,14 @@ from unittest.mock import Mock
 
 import pytest
 
-from dj_digger import media, recognition, recordings
+from dj_digger import media, recordings
 from dj_digger.db import Database
 from dj_digger.models import Cancelled, Track
 from dj_digger.recognition import Recording, RecordingIndex, build_index
 
 SONG = Track("Premiere: DJ - Orbit [LAB001]", "", id=10, artist="Label", duration=210000)
 CODE = "DEABC2400001"
-MBID = "7fbd812b-47d1-4ad7-9372-58f92c4bb4ae"
+
 
 
 def add(index, path, seconds=210, **tags):
@@ -76,8 +75,7 @@ def test_only_track_links_can_identify_a_local_product(tmp_path):
 
 
 def test_scan_reuses_metadata_and_fingerprint_and_recovers_moved_file(tmp_path, monkeypatch):
-    monkeypatch.delenv("DJ_DIGGER_ACOUSTID_KEY", raising=False)
-    monkeypatch.setattr(recordings.requests.Session, "request", lambda *a, **k: pytest.fail("unexpected network"))
+    monkeypatch.setattr("requests.Session.request", lambda *a, **k: pytest.fail("unexpected network"))
     db = Database(tmp_path / "index.db")
     path = tmp_path / "DJ - Orbit.wav"
     path.touch()
@@ -101,48 +99,18 @@ def test_scan_reuses_metadata_and_fingerprint_and_recovers_moved_file(tmp_path, 
     db.close()
 
 
-def test_online_is_opt_in_bounded_and_scoped_to_the_recording(tmp_path, monkeypatch):
-    db = Database(tmp_path / "index.db")
-    path = tmp_path / "Unknown.wav"
+def test_old_lookup_data_cannot_supply_a_credit_or_identifier(tmp_path):
+    path = tmp_path / "unknown.wav"
     path.touch()
-    monkeypatch.setenv("DJ_DIGGER_ACOUSTID_KEY", "fixture-client")
-    monkeypatch.setattr(media, "probe", lambda path, cancel: {"duration": 210, "signature": media.signature(path)})
-    monkeypatch.setattr(recordings, "fingerprint", lambda *a, **k: {"raw": "AQID" * 250, "query": "synthetic"})
-    calls = []
-
-    def request(session, method, url, **kwargs):
-        assert not session.trust_env and not kwargs["allow_redirects"] and kwargs["stream"]
-        calls.append(url)
-        if method == "POST":
-            assert url == "https://api.acoustid.org/v2/lookup"
-            assert kwargs["headers"] == {"Acoustid-App-Key": "fixture-client"}
-            assert kwargs["data"] == {"meta": "recordings", "duration": 210, "fingerprint": "synthetic"}
-            data = {"status": "ok", "results": [{"score": .99, "recordings": [{"id": MBID}]}]}
-        else:
-            assert url == "https://musicbrainz.org/ws/2/recording/" + MBID and "headers" not in kwargs
-            data = {"id": MBID, "artist-credit": [{"name": "DJ"}], "title": "Orbit", "length": 210010, "isrcs": [CODE]}
-        from contextlib import nullcontext
-        return nullcontext(Mock(status_code=200, iter_content=lambda size: [json.dumps(data).encode()]))
-
-    monkeypatch.setattr(recordings.requests.Session, "request", request)
-    args = db, [str(path)], [SONG], {}, threading.Event()
-    index = build_index(*args)
-    assert not calls and not index.match(SONG)
-    assert recognition.enrich(db, index, args[-1])
-    index = build_index(*args)
-    assert index.match(SONG).path == str(path)
-    assert not recognition.enrich(db, index, args[-1]) and len(calls) == 2
-    db.close()
-
-
-@pytest.mark.parametrize("result", [[], [{"score": .80}], [{"score": .98}, {"score": .96}],
-                                    [{"score": 1, "recordings": [{"id": "bad/path"}]}]])
-def test_lookup_does_not_follow_uncertain_or_untrusted_ids(monkeypatch, result):
-    monkeypatch.setenv("DJ_DIGGER_ACOUSTID_KEY", "fixture")
-    request = Mock(return_value={"status": "ok", "results": result})
-    monkeypatch.setattr(recordings, "_request", request)
-    assert not recordings.Lookup().lookup("test", 210, None)
-    assert request.call_count == 1
+    legacy = {"title": "Orbit", "artist": "DJ", "isrcs": [CODE]}
+    metadata = {"duration": 210, "chromaprint": {"raw": "AQID" * 250, "query": "unused", "recording": legacy}}
+    item = Recording.read(str(path), media.signature(path), metadata)
+    index = RecordingIndex()
+    index.add(item)
+    assert item.raw == metadata["chromaprint"]["raw"]
+    assert not item.codes
+    assert not index.match(SONG)
+    assert not index.match(replace(SONG, title="Unrelated", isrc=CODE))
 
 
 def test_cancel_before_inspection(tmp_path):
@@ -164,8 +132,9 @@ def test_chromaprint_with_decoded_local_pcm(tmp_path):
         for _ in range(90):
             step = rng.randrange(1, 60)
             stream.writeframes(b"".join(rng.randbytes(2) * step for _ in range(5512 // step)))
-    result = recordings.fingerprint(path, compressed=True)
-    assert result["query"] and recordings.same_audio(result["raw"], result["raw"])
+    result = recordings.fingerprint(path)
+    assert set(result) == {"raw"}
+    assert recordings.same_audio(result["raw"], result["raw"])
     assert not recordings.same_audio(result["raw"], "AAAA" * 250)
     copy = tmp_path / "renamed.flac"
     media.run([media.binary("ffmpeg"), "-nostdin", "-v", "error", *media.input_args(path), str(copy)])

@@ -184,11 +184,8 @@ how Google handles your data.
 
 DJ Digger scans configured music folders in the background. It stores file metadata and
 audio fingerprints locally in the library database. It never fingerprints SoundCloud streams.
-Online identification is off by default. Setting `DJ_DIGGER_ACOUSTID_KEY` enables AcoustID
-lookups for local files without ISRCs. This sends a fingerprint, duration and application key
-to AcoustID. DJ Digger can then look up a recording ID on MusicBrainz. Audio files, paths
-and playlist names stay local. The resulting recording details are cached with the file.
-Unset the variable to stop future requests.
+File recognition works entirely on this computer. It sends no audio, fingerprints,
+file paths or track metadata to external services.
 
 ## Other connections
 
