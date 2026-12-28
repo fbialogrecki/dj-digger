@@ -2,8 +2,6 @@
 *.yaml
 *.csv
 *.html
-/graphify-out/*
-!/graphify-out/graph.json
 
 # The browser extension ships as package data: un-ignore it so git and hatch (wheel) keep it.
 !dj_digger/webext/extension/**

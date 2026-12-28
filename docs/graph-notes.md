@@ -2,13 +2,13 @@
 
 [Explore the public graph](https://djdigger.app/graph/) or [download its JSON](https://djdigger.app/graph/graph.json). The website serves a snapshot of [source commit `4bed67a`](https://github.com/fbialogrecki/dj-digger/commit/4bed67ac6cb465a743254edbf5e692883db8066c). Use it to find related modules and follow references, then check the source and tests for behavior.
 
-Fresh clones include the same published snapshot at `graphify-out/graph.json` for offline navigation. Git ignores the other files under `graphify-out/`. An explicit local Graphify update can replace the tracked snapshot with one containing uncommitted work. Check its `built_at_commit` and review its diff before committing it. The repository's Graphify and Ponytail skills live under `.agents/skills/`.
+The website archive lives in `site/public/graph/`, including its JSON and third-party licenses. It is a historical snapshot, independent of local code search. See [AGENTS.md](../AGENTS.md) for navigating the current checkout.
 
 For how to use the app, see the [README](../README.md), the [installation guide](installation.md) and the [workflow guide](workflows.md). The entries below describe earlier local builds.
 
 # Desktop usability correction — 2026-09-09
 
-`graphify update .` re-extracted the eight changed GUI/test files: 3,723 nodes,
+Reprocessing the eight changed GUI/test files yielded 3,723 nodes,
 9,593 edges, 155 communities. The GUI backend now owns a validating `form()`
 loop and typed dialog fields; the bridge exposes message levels, pinned folders
 and explicit whole-view actions; the table model exposes counts, store totals
@@ -26,12 +26,12 @@ historical snapshots.
 
 # Desktop graph refresh — 2026-09-09
 
-`graphify update .` refreshed local AST navigation for the desktop branch:
+The desktop branch AST refresh produced
 3,701 nodes, 9,530 edges, 162 communities. The graph includes the new GUI
 backend/bridge/model and shared `rows.py`/`playlist.py` ownership. It is not proof
 of runtime behavior, and changed Markdown has not received semantic extraction.
-Qt Linguist `.ts` catalogs are XML rather than TypeScript and are now excluded
-from future scans. The historical release snapshot below retains its own counts.
+Qt Linguist `.ts` catalogs are XML rather than TypeScript and were excluded
+from that scan. The historical release snapshot below retains its own counts.
 
 # Knowledge-graph notes
 
@@ -45,7 +45,7 @@ the structure of two documents.
 The undirected navigation graph contains **3,605 nodes, 8,513 edges and 182
 communities**.
 
-`.graphifyignore` excludes agent tooling, old design plans, third-party fixture
+The extraction excluded agent tooling, old design plans, third-party fixture
 payloads and this generated commentary. Query-memory files added independently
 by the detector were removed from this scan so prior answers do not become
 architecture evidence.
@@ -63,7 +63,7 @@ The manifest records the current code hashes and filtered corpus. Changed Markdo
 remains eligible for semantic extraction: structural parsing is not a semantic
 cache hit.
 
-## Current navigation paths
+## Navigation paths at the time
 
 - Playback resolution distinguishes provider BLOCK policy, missing streams and
   unsupported formats. BLOCK takes precedence over streamable/transcoding fields.

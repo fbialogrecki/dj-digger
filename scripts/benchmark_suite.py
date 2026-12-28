@@ -38,7 +38,7 @@ def inventory():
             group = 'translations'
         elif 'vendor' in path.parts or '.min.' in name:
             group = 'third_party'
-        elif 'generated' in path.parts or name.startswith(('graphify-out/', 'site/public/graph/')):
+        elif 'generated' in path.parts or name.startswith('site/public/graph/'):
             group = 'generated'
         elif name.startswith('dj_digger/') or path.name.endswith('_entry.py'):
             group = 'production' if suffix in ('.py', '.qml', '.js') else 'resources'

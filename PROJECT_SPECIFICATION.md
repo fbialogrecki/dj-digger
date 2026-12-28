@@ -5404,8 +5404,8 @@ using the identity provider and service account configured in the website enviro
 `.firebaserc` sets the default project to `dj-digger-a9664`, and the production
 site is `https://djdigger.app/`. The static `/graph/` page serves a browsable
 Graphify snapshot of a named public main commit. The full graph is available at
-`/graph/graph.json`. The generated files in `site/public/graph/` are excluded from
-subsequent graph extraction.
+`/graph/graph.json`. The historical files in `site/public/graph/` are independent
+of local code search.
 
 On narrow screens the icon-only header menu opens a right-side panel sized to its links, language selector and theme switch. The page remains visible beside it. A tap outside, a rightward swipe in the panel or Escape closes it. On wide screens those controls appear directly in the header.
 
