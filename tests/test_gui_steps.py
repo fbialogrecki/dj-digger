@@ -157,7 +157,6 @@ def test_the_worker_checks_what_was_dropped_and_dragged(backend, tmp_path, monke
     worker.folder, worker.folder_request = None, None
     worker.rows = [Row(i, Track(f'T{i}', '', id=i, local_path=path), []) for i, path in
                    enumerate([str(here), str(tmp_path / 'gone.wav'), None, None], 1)]
-    worker.file_suggestions['3'] = str(notes), 'T3'
     asked = dict(ticket=4, keys=['1', '2', '3'], generation=worker.generation)
     qt.run_in(worker, worker.dispatch('drag_files', asked)).result(timeout=5)
     assert qt.wait_event(events, 'dragFiles') == {'ticket': 4, 'paths': [str(here)]}

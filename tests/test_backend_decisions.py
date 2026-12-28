@@ -441,7 +441,6 @@ def test_mixed_row_positions_links_and_preview_revision(worker):
     worker.record.tracks = [valid, local, spoof, remote]
     state = worker.services.state
     state.set_many([('1', SKIP)], worker.record.scope)
-    worker.file_suggestions[remote.key] = ('maybe.wav', 'Spotify')
 
     run(worker, worker.publish([remote, valid, spoof, local, no_id, valid], 'List', worker.generation))
     rows = last(worker, 'view')['rows']

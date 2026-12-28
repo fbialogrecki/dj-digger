@@ -17,7 +17,7 @@ if youtube.is_file():
 datas += copy_metadata('dj-sc-digger')
 binaries, hiddenimports = [], []
 if macos:
-    for tool in ("ffmpeg", "ffprobe"):
+    for tool in ("ffmpeg", "ffprobe", "fpcalc"):
         executable = shutil.which(tool)
         if not executable:
             raise RuntimeError(f"Install {tool} before building the DMG")

@@ -1002,9 +1002,6 @@ ApplicationWindow {
             Action { text: qsTr("Refresh"); shortcut: "R"; enabled: !desktop.busy && (root.remoteView || root.folderView); onTriggered: desktop.action("refresh") }
             Action { text: qsTr("Scan local library"); property string tip: qsTr("Find these tracks among the files in your scan folders")
                      enabled: !desktop.busy; onTriggered: desktop.action("scan") }
-            Action { objectName: "checkFiles"; text: qsTr("Check found files (%1)…").arg(desktop.fileSuggestions)
-                     property string tip: qsTr("Files that may be your tracks: the name or the version differs")
-                     enabled: desktop.fileSuggestions > 0 && !desktop.busy; onTriggered: desktop.action("check_files") }
             Action { text: qsTr("Resume interrupted export…"); property string tip: qsTr("Finish an audio export to a folder that was cut short")
                      enabled: !desktop.busy; onTriggered: desktop.action("resume") }
             AppSeparator {}

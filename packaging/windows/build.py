@@ -50,6 +50,10 @@ def main():
     staging.mkdir(parents=True, exist_ok=True)
     archive = staging / 'ffmpeg.zip'
     download(tools['ffmpeg'], archive)
+    fpcalc = staging / 'fpcalc.zip'
+    download(tools['fpcalc'], fpcalc)
+    fpcalc_license = staging / 'fpcalc-license.md'
+    download(tools['fpcalc_license'], fpcalc_license)
     compiler = staging / 'inno-setup.exe'
     download(tools['inno'], compiler)
     inno = staging / 'inno'
@@ -59,7 +63,11 @@ def main():
     if any('qtwebengine' in file.name.lower() or 'qt6webengine' in file.name.lower() for file in bundle.rglob('*')):
         raise RuntimeError('Unexpected embedded Qt WebEngine in desktop bundle')
     (bundle / 'tools').mkdir(exist_ok=True)
+    with zipfile.ZipFile(fpcalc) as source:
+        executable, = [name for name in source.namelist() if Path(name).name == 'fpcalc.exe']
+        (bundle / 'tools/fpcalc.exe').write_bytes(source.read(executable))
     (bundle / 'licenses/ffmpeg').mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(fpcalc_license, bundle / 'licenses/chromaprint.md')
     with zipfile.ZipFile(archive) as source:
         for member in source.infolist():
             name = Path(member.filename).name

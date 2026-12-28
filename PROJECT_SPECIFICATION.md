@@ -5,9 +5,9 @@
 | **Status** | Accepted — describes shipped behavior |
 | **Version** | 1.3.0 |
 | **Owner** | Filip Białogrecki |
-| **Last updated** | 2026-12-25 |
+| **Last updated** | 2026-12-28 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.7.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5539<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5564<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2314 |
+| 3 | User-visible capabilities | 225–2324 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–288 |
-| 3.3 | ↳ Track statuses | 289–330 |
-| 3.4 | ↳ Audio preview | 331–601 |
-| 3.5 | ↳ Downloads and local-file matching | 602–857 |
-| 3.6 | ↳ Store purchase assistance | 858–1033 |
-| 3.7 | ↳ Local library, analysis and audio export | 1034–1386 |
-| 3.8 | ↳ Qt Quick desktop | 1387–2314 |
-| 4 | System context and data flow | 2315–2367 |
-| 4.1 | ↳ Context diagram | 2317–2344 |
-| 4.2 | ↳ Collection-to-library flow | 2345–2367 |
-| 5 | Repository layout and component ownership | 2368–2475 |
-| 5.1 | ↳ Entry, orchestration, and models | 2370–2385 |
-| 5.2 | ↳ Network and external-system adapters | 2386–2425 |
-| 5.3 | ↳ Persistence, local media, and UI | 2426–2475 |
-| 6 | Runtime architecture and environments | 2476–2733 |
-| 6.1 | ↳ Runtime and dependencies | 2478–2506 |
-| 6.2 | ↳ Concurrency and lifecycle | 2507–2680 |
-| 6.3 | ↳ Local paths and environment variables | 2681–2733 |
-| 7 | Data model and persistence | 2734–2993 |
-| 7.1 | ↳ Domain objects and identity | 2736–2776 |
-| 7.2 | ↳ SQLite schema and invariants | 2777–2888 |
-| 7.3 | ↳ Crate persistence and deletion | 2889–2920 |
-| 7.4 | ↳ Configuration and credential stores | 2921–2993 |
-| 8 | Public interfaces and contracts | 2994–3173 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2996–3061 |
-| 8.2 | ↳ JSON and CSV summary input | 3062–3158 |
-| 8.3 | ↳ URL-opening contract | 3159–3173 |
-| 9 | Authentication and authorization | 3174–3284 |
-| 9.1 | ↳ SoundCloud authentication | 3176–3232 |
-| 9.2 | ↳ Gate action consent | 3233–3263 |
-| 9.3 | ↳ YouTube desktop authorization | 3264–3284 |
-| 10 | External integrations | 3285–4533 |
-| 10.1 | ↳ SoundCloud API and media | 3287–3358 |
-| 10.2 | ↳ Link hubs and download gates | 3359–3612 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3382–3508 |
-| 10.2 · block | ↳ ↳ ToneDen | 3510–3574 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3576–3592 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3594–3612 |
-| 10.3 | ↳ Browsers and clipboard | 3613–4335 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4336–4486 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4487–4533 |
-| 11 | Security requirements and threat model | 4534–4854 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4536–4554 |
-| 11.2 | ↳ Secret and personal-data handling | 4555–4573 |
-| 11.3 | ↳ File and mutation safety | 4574–4619 |
-| 11.4 | ↳ Browser-extension trust boundary | 4620–4854 |
-| 12 | Privacy, lifecycle, and retention | 4855–5014 |
-| 12.1 | ↳ Data stored locally | 4857–4916 |
-| 12.2 | ↳ Data sent to third parties | 4917–4983 |
-| 12.3 | ↳ User-controlled deletion | 4984–5014 |
-| 13 | Failure behavior and current limitations | 5015–5220 |
-| 13.1 | ↳ Error isolation and reporting | 5017–5054 |
-| 13.2 | ↳ Confirmed limitations | 5055–5220 |
-| 14 | Verification, CI, and release | 5221–5487 |
-| 14.1 | ↳ Offline and live test suites | 5223–5317 |
-| 14.2 | ↳ Continuous integration and publishing | 5318–5470 |
-| 14.3 | ↳ Specification-map verification | 5471–5487 |
-| 15 | References | 5488–5539 |
-| 15.1 | ↳ Primary implementation evidence | 5490–5521 |
-| 15.2 | ↳ User and historical documentation | 5522–5539 |
+| 3.3 | ↳ Track statuses | 289–329 |
+| 3.4 | ↳ Audio preview | 330–600 |
+| 3.5 | ↳ Downloads and local-file matching | 601–867 |
+| 3.6 | ↳ Store purchase assistance | 868–1043 |
+| 3.7 | ↳ Local library, analysis and audio export | 1044–1396 |
+| 3.8 | ↳ Qt Quick desktop | 1397–2324 |
+| 4 | System context and data flow | 2325–2377 |
+| 4.1 | ↳ Context diagram | 2327–2354 |
+| 4.2 | ↳ Collection-to-library flow | 2355–2377 |
+| 5 | Repository layout and component ownership | 2378–2487 |
+| 5.1 | ↳ Entry, orchestration, and models | 2380–2395 |
+| 5.2 | ↳ Network and external-system adapters | 2396–2435 |
+| 5.3 | ↳ Persistence, local media, and UI | 2436–2487 |
+| 6 | Runtime architecture and environments | 2488–2747 |
+| 6.1 | ↳ Runtime and dependencies | 2490–2520 |
+| 6.2 | ↳ Concurrency and lifecycle | 2521–2694 |
+| 6.3 | ↳ Local paths and environment variables | 2695–2747 |
+| 7 | Data model and persistence | 2748–3010 |
+| 7.1 | ↳ Domain objects and identity | 2750–2790 |
+| 7.2 | ↳ SQLite schema and invariants | 2791–2905 |
+| 7.3 | ↳ Crate persistence and deletion | 2906–2937 |
+| 7.4 | ↳ Configuration and credential stores | 2938–3010 |
+| 8 | Public interfaces and contracts | 3011–3190 |
+| 8.1 | ↳ CLI arguments and exit behavior | 3013–3078 |
+| 8.2 | ↳ JSON and CSV summary input | 3079–3175 |
+| 8.3 | ↳ URL-opening contract | 3176–3190 |
+| 9 | Authentication and authorization | 3191–3301 |
+| 9.1 | ↳ SoundCloud authentication | 3193–3249 |
+| 9.2 | ↳ Gate action consent | 3250–3280 |
+| 9.3 | ↳ YouTube desktop authorization | 3281–3301 |
+| 10 | External integrations | 3302–4550 |
+| 10.1 | ↳ SoundCloud API and media | 3304–3375 |
+| 10.2 | ↳ Link hubs and download gates | 3376–3629 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3399–3525 |
+| 10.2 · block | ↳ ↳ ToneDen | 3527–3591 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3593–3609 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3611–3629 |
+| 10.3 | ↳ Browsers and clipboard | 3630–4352 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4353–4503 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4504–4550 |
+| 11 | Security requirements and threat model | 4551–4871 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4553–4571 |
+| 11.2 | ↳ Secret and personal-data handling | 4572–4590 |
+| 11.3 | ↳ File and mutation safety | 4591–4636 |
+| 11.4 | ↳ Browser-extension trust boundary | 4637–4871 |
+| 12 | Privacy, lifecycle, and retention | 4872–5039 |
+| 12.1 | ↳ Data stored locally | 4874–4933 |
+| 12.2 | ↳ Data sent to third parties | 4934–5008 |
+| 12.3 | ↳ User-controlled deletion | 5009–5039 |
+| 13 | Failure behavior and current limitations | 5040–5245 |
+| 13.1 | ↳ Error isolation and reporting | 5042–5079 |
+| 13.2 | ↳ Confirmed limitations | 5080–5245 |
+| 14 | Verification, CI, and release | 5246–5512 |
+| 14.1 | ↳ Offline and live test suites | 5248–5342 |
+| 14.2 | ↳ Continuous integration and publishing | 5343–5495 |
+| 14.3 | ↳ Specification-map verification | 5496–5512 |
+| 15 | References | 5513–5564 |
+| 15.1 | ↳ Primary implementation evidence | 5515–5546 |
+| 15.2 | ↳ User and historical documentation | 5547–5564 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -312,8 +312,7 @@ manual marks, resets, file assignment and detachment before committing.
 Global reset preserves skips and
 file links by default. Detach removes the link without changing the status
 or deleting audio. A track whose file or ownership the person took away (detached, reset, marked new or skipped
-everywhere) is refused to automatic matches, also after a restart: a file they find becomes a suggestion (§3.5) and the status
-stays. Linking a file by hand, a download, or undoing the decision ends that.
+everywhere) is excluded from automatic matching even after a restart (§3.5). Linking a file by hand, a download, or undoing the decision ends that.
 The desktop backend captures the playlist scope before starting open, download,
 and acquisition work. Bulk open and
 playlist export exclude skipped keys. Acquisition reports them as skipped.
@@ -807,23 +806,34 @@ AIFF, M4A, AAC, OGG, and ALAC files, following symbolic links, and caches the pa
 modification time and normalized filename stem in SQLite in batches of
 200 rows per transaction. Automatic scans log inaccessible folders at DEBUG level
 without an error banner; explicit explorer access reports errors. Cancellation
-stops the walk between files while keeping what was already written. Only a file named exactly after the
-track is certain and may set `got`: its artist, title and version, normalized, where the artist may also be the
-one a SoundCloud title names before the uploader. Everything looser is a suggestion that sets nothing: the title alone
-(at least six normalized characters), or a unique filename with extra text around the artist and title, such as a
-plain mix label (Extended Mix, Radio Edit); ambiguous decorated matches are rejected.
-A mix suffix conflicting with the track's explicit version or title qualifier excludes a match, and counts as
-ambiguous in a selected folder. So does another recording's version (a remix, bootleg, live, dub or VIP) for a track
-that names none, and a file that names none for a track whose separate version is one: a remix never counts as the
-original, nor the original as a remix.
+stops the walk between files while keeping what was already written. The interactive desktop
+scans all saved playlists in the background on startup, after a changed startup refresh
+and after downloads. Imports and individual refreshes match their saved sources.
+Library → Scan local library matches the active view. These passes skip native media,
+YouTube API tracks and playlist skips. They check configured directories again so files
+added since the last walk are visible. An inaccessible or out-of-scope path cannot become
+a new match from a cached name alone. Background matching runs separately from the main job.
 
-The desktop matches files in the background after an import (a link, CSV or profile; not YouTube videos): it walks the scan
-folders at most once per app start, later imports read the index that walk left, and Library → Scan local library always
-walks again. The background match runs behind a scan already going, shows its progress without making the window busy,
-and only reads the disk. Suggestions stay in memory until the app closes. A toast names both counts, and Library → Check
-found files (N)… (or the toast's Check…) lists the suggestions with their paths, none ticked; the ticked files are linked and
-marked Owned after the same media check as Assign file, as one undoable change. Unticked ones are dropped until the next match.
-Both searches compare filenames without reading embedded audio tags.
+The desktop reuses inspected media metadata by file signature. FFmpeg decodes up to
+120 seconds of local audio to mono 11025 Hz PCM. Chromaprint's fpcalc receives only
+that PCM on its input pipe. Short or repetitive recordings can have no usable fingerprint.
+The scanner checks cancellation between files and while running each process. Completed
+inspections survive a restart. Local fingerprint comparison tolerates small encoder offsets
+and requires close durations. It can recover a previously linked recording under another
+name and distinguish duplicate copies from different recordings. No fingerprint is created
+from remote playback, previews or streams.
+
+The desktop links a unique match as Owned without a review queue. It compares artist credits
+(including the artist named in a SoundCloud title), normalized titles, mix credits, embedded
+tags, ISRC, previous audio fingerprints and track-specific Beatport or Bandcamp products.
+An opened page or cart entry alone never proves ownership. Conflicting ISRCs or explicit mixes
+and ambiguous files prevent automatic linking. Name matches with known durations require
+agreement within 250 ms. A clearly labeled preview may instead match a longer file with
+the same artist, title and explicit mix. A shared recording or product identifier allows
+up to two seconds of variation or a longer full version of a preview. An exact filename
+can identify a track with no provider duration. Unresolved tracks keep their current status.
+Optional AcoustID and MusicBrainz lookups follow the local pass (§12.2).
+
 Missing files are removed only after a complete readable parent listing on the
 known volume; inaccessible or replaced roots retain their records. Directory
 inode/device tracking prevents symlink cycles. Only file-provenance `got` marks
@@ -833,7 +843,7 @@ the directory walk and cannot replace a later decision.
 
 The desktop backend's `assign_file` accepts one source track and an existing
 audio file supported by the local library. A folder `scan_owned` uses the
-same normalized matching rules on a separate recursive selection, without
+filename and mix rules on a separate recursive selection, without
 reading or populating the automatic scan index. Selection totals count each
 stable track key once. Native media and previously linked tracks count as
 matched without a filename search and keep their original files and provenance.
@@ -2429,7 +2439,9 @@ resolved for playback separately from saved playlist data.
   `schema.py` recognizes supported schemas, backs up the committed database
   before migration and verifies the result (§7.2). `state.py` owns atomic
   status/provenance and committed caches. `crate_models.py` owns pure crate
-  values/serialization; `services/library.py` owns interactive listing/loading/reset/deletion; `scanner.py` owns local media indexing and matching.
+  values/serialization; `services/library.py` owns interactive listing/loading/reset/deletion; `scanner.py` owns directory walking and filename matching.
+  `recognition.py` joins local recordings to playlist tracks and `recordings.py` computes
+  audio fingerprints and handles optional provider lookups.
 - `services/runtime.py` is the lazy application composition root; its
   `connect_browser()`, called only by the desktop, starts the extension `Listener`
   and registers the host in a background thread. `instance.py` owns the
@@ -2487,6 +2499,8 @@ The package requires Python 3.12 or newer and is built with Hatchling. Runtime
 dependencies are `requests`, `beautifulsoup4`, `rich`, `miniaudio`, NumPy 2.x
 and `keyring`. The `analyze` extra supplies `librosa` for analysis workers.
 Local media inspection, playback, conversion and analysis use FFmpeg tools.
+Windows and macOS bundles also include Chromaprint's fpcalc. Source and Linux installations
+look for fpcalc on PATH and keep metadata matching available without it.
 Remote fragmented MP4 AAC previews and their waveforms also require FFmpeg. The `gui` extra adds PySide6 6.x (minimum 6.10) and the system media-control bindings: `winrt-Windows.Media` and `winrt-Windows.Media.Interop` 4.x on Windows, and `pyobjc-framework-MediaPlayer` on macOS. Desktop build tooling is isolated
 in the `desktop-build` dependency group. The `dev` extra adds
 `pytest` and `ruff`. There is no runtime JavaScript build, database
@@ -2810,6 +2824,9 @@ file assignment batches can carry revisions to reject obsolete results.
 
 Schema 2 additionally contains `media_files`, `media_analysis`, ordered
 `local_playlist_items`, `playlist_aliases`, `media_operations`, and `media_roots`.
+The optional `chromaprint` object in `media_files.metadata_json` caches base64-encoded
+local fingerprint words, an optional provider query fingerprint and a recording lookup
+result (including an empty result). A changed file signature invalidates the cache.
 Local playlist JSON keeps user edits while memberships refer to centrally stored
 file records. `Database.media_many(identity_only=True)` retrieves IDs, paths
 and signatures in batches of up to 500 without loading metadata or analysis.
@@ -4915,6 +4932,14 @@ within one hour (§10.5). Missing scanned files remove cache/provenance records
 as described in §3.5.
 
 ### 12.2 Data sent to third parties
+
+Local matching works offline. Setting `DJ_DIGGER_ACOUSTID_KEY` to an application key
+enables read-only identification for scanned local recordings without an ISRC. AcoustID
+receives an encoded fingerprint and duration, with the key in a request header.
+MusicBrainz receives only a validated recording UUID for a single high-scoring result.
+Neither receives paths, audio, playlist names or SoundCloud credentials. A duration
+check precedes caching the title, artists and ISRCs. Responses are size-limited,
+redirects are disabled and a provider failure stops lookups for the pass.
 
 Connecting YouTube uses Google's browser sign-in and token exchange (§9.3).
 Playlist reads send the access token and relevant playlist and video identifiers

@@ -168,7 +168,7 @@ def main():
                 interactive = '--smoke-test' not in sys.argv
                 bridge = Bridge(engine, backend_factory=partial(Backend, connect_browser=interactive,
                                                                  check_updates=interactive, refresh_playlists=interactive,
-                                                                 watch_volumes=interactive),
+                                                                 watch_volumes=interactive, scan_library=interactive),
                                 watch_native=interactive, settings=settings)
                 engine.rootContext().setContextProperty('desktop', bridge)
                 language = QLocale.system().name()[:2]

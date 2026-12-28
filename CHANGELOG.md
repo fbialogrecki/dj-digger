@@ -6,7 +6,7 @@
 - Import playlist CSV files from Spotify, TIDAL, YouTube and YouTube Music. A configured read-only YouTube session also supports public and unlisted playlist links. Reopen DJ Digger link summaries in JSON or CSV.
 - Mark tracks owned with or without audio, match a folder, change or detach files and undo the change. Skip now applies to one playlist. Matching deleted CSV playlists offer a choice to recover skips.
 - If you switch playlists during a scan, a late refresh can no longer replace the new playlist’s tracks with those from the previous one.
-- After an import DJ Digger finds the files you already have. Exact matches are linked; similar ones wait in **Library → Check found files**. A remix never counts as the original, and a file you detached or a track you reset is only suggested again, not linked.
+- DJ Digger now matches saved playlists to local files at startup and after imports, refreshes and downloads. It checks names, tags, recording IDs, duration and mix credits. Local audio fingerprints help find moved and duplicate files. Uncertain matches stay unlinked without a review prompt.
 - Notices have an **Undo** button that takes back exactly that change.
 - Add imports while other work runs: up to 20 wait their turn, also from the browser extension. Drop a playlist link or a folder on the window, or drag tracks with files into another program as copies.
 - The first start asks one thing: your profile link or a SoundCloud sign-in. A new version shows as a small icon instead of a dialog.

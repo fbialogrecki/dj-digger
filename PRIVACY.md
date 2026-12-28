@@ -1,6 +1,6 @@
 # Privacy policy for the DJ Digger desktop app and browser extension
 
-Updated 2026-12-24. Includes extension 1.7.0 (unreleased).
+Updated 2026-12-28. Includes extension 1.7.0 (unreleased).
 
 DJ Digger keeps your music library on your computer. The optional extension
 connects your browser to the desktop app on that computer. It can also control
@@ -179,6 +179,16 @@ how Google handles your data.
   DJ Digger uses SHA-256 hashes of video IDs to match your choices when you
   reconnect and refresh. Remove a saved playlist in the app to delete its
   library entry. Some choices can survive deletion as described below.
+
+## Local file recognition
+
+DJ Digger scans configured music folders in the background. It stores file metadata and
+audio fingerprints locally in the library database. It never fingerprints SoundCloud streams.
+Online identification is off by default. Setting `DJ_DIGGER_ACOUSTID_KEY` enables AcoustID
+lookups for local files without ISRCs. This sends a fingerprint, duration and application key
+to AcoustID. DJ Digger can then look up a recording ID on MusicBrainz. Audio files, paths
+and playlist names stay local. The resulting recording details are cached with the file.
+Unset the variable to stop future requests.
 
 ## Other connections
 

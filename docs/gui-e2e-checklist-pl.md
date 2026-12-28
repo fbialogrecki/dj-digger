@@ -175,8 +175,8 @@ Do TABLE-17 możesz zapisać poniższy tekst jako `~/dj-digger-e2e/summaries/lit
 
 ## 8. Skanowanie i dopasowanie posiadanych plików
 
-- [ ] **SCAN-01 — Pełne dopasowanie.** W testowym katalogu skanowania umieść kopię nazwaną `Wykonawca - Tytuł.mp3`, zgodną z P1. Otwórz P1 → `Library → Scan local library`. Oczekiwane: tylko plik o tej samej nazwie i wersji przypisuje się sam i może oznaczyć got, pozostałe czekają w `Library → Check found files (N)…`; odtwarzanie korzysta z pliku lokalnego.
-- [ ] **SCAN-02 — Sam tytuł.** Użyj unikalnej nazwy zgodnej tylko z tytułem, co najmniej sześć znormalizowanych znaków. Oczekiwane: brak `got`; ścieżka widoczna, a Play odtwarza znaleziony plik lokalnie. Download nadal pobiera źródło zdalne i nie oznacza utworu jako posiadanego.
+- [ ] **SCAN-01 — Pełne dopasowanie.** W folderze testowym umieść kopię nagrania z P1 o zgodnym wykonawcy, tytule, wersji i czasie trwania. Po uruchomieniu aplikacji sprawdź status Owned i odtwarzanie lokalnego pliku. Powtórz skan przez `Library → Scan local library`. Aplikacja nie powinna proponować ponownego zatwierdzenia.
+- [ ] **SCAN-02 — Sam tytuł.** Umieść plik z samym tytułem, bez pozostałych danych potwierdzających nagranie. Status pozostaje bez zmian. Aplikacja nie przypisuje pliku i nie otwiera okna zatwierdzania.
 - [ ] **SCAN-03 — Niejednoznaczność.** Umieść dwie podobnie nazwane wersje utworu. Oczekiwane: brak arbitralnego wyboru niejednoznacznej wersji jako pewnego dopasowania.
 - [ ] **SCAN-04 — Skasowany plik testowy.** Po poprawnym dopasowaniu usuń kopię i wykonaj pełny skan czytelnego folderu. Oczekiwane: nieaktualne powiązanie zostaje wycofane; ręcznie nadany got nie powinien być kasowany jak status pochodzący wyłącznie z pliku.
 - [ ] **SCAN-05 — Niedostępny nośnik.** Po dopasowaniu odłącz testowy nośnik lub zablokuj dostęp do folderu i skanuj. Oczekiwane: brak traktowania samej niedostępności jako dowodu usunięcia wszystkich plików. Przywróć dostęp i sprawdź ponownie.

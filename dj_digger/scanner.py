@@ -97,6 +97,8 @@ class LocalScanner:
         # step over them in silence, so a permissions problem on the music
         # drive looked like a library with nothing in it.
         self.errors: list[str] = []
+        self.paths: set[str] = set()
+        self.recordings = None
 
     def _note_error(self, exc: OSError) -> None:
         self.errors.append(f"{exc.filename}: {exc.strerror or exc}")
@@ -109,6 +111,8 @@ class LocalScanner:
         the mtime cache makes the next scan pick up where this one left off.
         """
         cached = self.db.get_cached_files()
+        self.recordings = None
+        self.paths.clear()
         self._exact_paths = None
         self._stale_stems.clear()
         self.errors.clear()
@@ -167,6 +171,7 @@ class LocalScanner:
                     except OSError as exc:
                         LOGGER.debug("Skipping file %s during scan: %s", entry, exc)
                         continue
+                    self.paths.add(path_str)
                     if path_str in cached and cached[path_str][0] == stat.st_mtime:
                         continue
                     pending.append((path_str, stat.st_mtime, normalize_string(entry.stem)))
@@ -224,6 +229,8 @@ class LocalScanner:
 
     def match_track(self, track: Track) -> LocalMatch | None:
         """An exactly named file of the same version is certain; any looser match is only a suggestion."""
+        if self.recordings is not None:
+            return self.recordings.match(track)
         exact = ((stem, None, True) for stem in self._exact_stems(track))
         loose = ((stem, decorated, False) for stem, decorated, _ in self._patterns(track))
         for stem, decorated, confident in itertools.chain(exact, loose):

@@ -151,7 +151,7 @@ class Bridge(QObject):
     dismiss = Signal(str)
     notice = Signal(str, str)
     noted = Signal(str)  # for Messages alone
-    # A notice with one button: text, what the button does ('undo' or 'check_files') and the token it needs.
+    # A notice with one button, its action and token.
     actionNotice = Signal(str, str, str)
     # A queue step moved the selection: the visible rows of the finished and the new occurrence.
     queueFollowed = Signal(int, int)
@@ -161,7 +161,6 @@ class Bridge(QObject):
     storeChanged = Signal()
     # The dragged tracks have files: the window hands its own drag over to the system (dragOut).
     filesReady = Signal()
-    fileSuggestionsChanged = Signal()
     storeCover = Signal(str, int, str)
     # Saved store results to review arrived: the window opens the review.
     storeReview = Signal()
@@ -271,7 +270,6 @@ class Bridge(QObject):
         self._store_covers = {}
         self._store_waiting = []
         self._store_flight = set()
-        self._file_suggestions = 0
         self._drag_ticket, self._drag_paths = 0, []
         self.event.connect(self.receive)
         self._stored_settings = settings or load_presentation()
@@ -329,8 +327,6 @@ class Bridge(QObject):
     # The last store search or review: code, review, resume, counts per status; empty once dismissed.
     profile = Property('QVariantMap', lambda self: self._profile, notify=profileChanged)
     storeReport = Property('QVariantMap', lambda self: self._store_report, notify=storeChanged)
-    # Files that may be a track's, waiting for a tick (Library → Check found files).
-    fileSuggestions = Property(int, lambda self: self._file_suggestions, notify=fileSuggestionsChanged)
     storeResults = Property(QObject, lambda self: self._store_results, constant=True)
     ready = Property(bool, lambda self: self._ready, notify=changed)
     volume = Property(float, lambda self: self._volume, notify=changed)
@@ -625,9 +621,6 @@ class Bridge(QObject):
     def undoChange(self, token):
         """The Undo of one notice: that change, not the latest one."""
         self.backend.submit('undo', {'token': token})
-
-    def _on_fileSuggestions(self, values):
-        self._set('_file_suggestions', values['count'], self.fileSuggestionsChanged)
 
     def _on_question(self, values):
         values['info'] = values.get('ok') == 'Close'

@@ -2,6 +2,7 @@
 import json
 import math
 import struct
+import sys
 import wave
 from pathlib import Path
 
@@ -23,6 +24,9 @@ def run(directory):
         output.writeframes(b''.join(struct.pack('<h', int(8000 * math.sin(i * math.tau * 440 / 22050)))
                                    for i in range(22050 * 3)))
     assert probe(source)['channels'] == 1
+    if getattr(sys, 'frozen', False):
+        from ..recordings import fingerprint
+        assert fingerprint(source) == {}  # fpcalc runs, but a short constant tone must never identify a track.
     assert len(miniaudio.decode_file(str(source)).samples) > 0
     result = analyze_spawned(source)
     assert result['sha256'] and result['parameters']['rate'] == 22050

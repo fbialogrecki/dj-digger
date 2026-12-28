@@ -60,7 +60,7 @@ dj-digger open playlist.json --no-open
 dj-digger https://soundcloud.com/artist/likes -n 20 -f csv -o likes.csv
 ```
 
-For the desktop from a source checkout, use Python 3.12+ and install FFmpeg and ffprobe on your PATH.
+For the desktop from a source checkout, use Python 3.12+ and install FFmpeg and ffprobe on your PATH. Add Chromaprint’s `fpcalc` for [local audio fingerprinting](docs/workflows.md).
 
 ```bash
 uv run --extra gui --extra analyze dj-digger-gui

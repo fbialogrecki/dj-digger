@@ -15,6 +15,8 @@ from .models import check_cancelled
 # .mp4 is left out: in a music folder it is a video far more often than a track.
 FORMATS = {'.wav': 'wav', '.aif': 'aiff', '.aiff': 'aiff', '.mp3': 'mp3',
            '.flac': 'flac', '.fla': 'flac', '.m4a': 'mov', '.aac': 'aac'}
+# The playlist scanner also knows these audio containers. Keep export formats separate.
+INPUT_FORMATS = {**FORMATS, '.ogg': 'ogg', '.alac': 'mov'}
 
 
 class MediaError(RuntimeError):
@@ -48,7 +50,7 @@ def binary(name: str) -> str:
 
 
 def input_args(path: Path) -> list[str]:
-    fmt = FORMATS.get(path.suffix.lower())
+    fmt = INPUT_FORMATS.get(path.suffix.lower())
     if fmt is None:
         raise MediaError('Unsupported local audio container')
     # An explicit demuxer excludes HLS/concat/other playlist formats. A file
@@ -64,11 +66,12 @@ def _spawn(args, *, stdin=subprocess.DEVNULL, own_group=False):
     return process
 
 
-def run(args: list[str], *, cancel=None, timeout=300, output_limit=2 * 1024 * 1024, process_tree=False) -> bytes:
+def run(args: list[str], *, cancel=None, timeout=300, output_limit=2 * 1024 * 1024, process_tree=False,
+        input_bytes=None) -> bytes:
     """Bounded output, cooperative cancellation and unconditional process reaping.
 
     Failures never quote stderr, which may hold private paths or file contents."""
-    process = _spawn(args, own_group=process_tree)
+    process = _spawn(args, own_group=process_tree, stdin=subprocess.PIPE if input_bytes is not None else subprocess.DEVNULL)
     output = bytearray()
     overflow = threading.Event()
 
@@ -79,6 +82,16 @@ def run(args: list[str], *, cancel=None, timeout=300, output_limit=2 * 1024 * 10
             else:
                 output.extend(chunk)
 
+    def feed():
+        try:
+            with process.stdin:
+                process.stdin.write(input_bytes)
+        except BrokenPipeError:
+            pass
+
+    writer = threading.Thread(target=feed) if input_bytes is not None else None
+    if writer:
+        writer.start()
     reader = threading.Thread(target=drain)
     reader.start()
     deadline = time.monotonic() + timeout
@@ -95,6 +108,8 @@ def run(args: list[str], *, cancel=None, timeout=300, output_limit=2 * 1024 * 10
             else:
                 process.kill()
         process.wait()
+        if writer:
+            writer.join()
         unregister(process)
         reader.join()
         process.stdout.close()
@@ -114,7 +129,7 @@ def probe(path: Path, cancel=None) -> dict:
     stream = audio[0]
     tags = {key.lower(): value for key, value in
             {**payload.get('format', {}).get('tags', {}), **stream.get('tags', {})}.items()}
-    result = {'container': FORMATS[path.suffix.lower()], 'extension': path.suffix.lower(), 'artwork': [dict(index=s['index'], codec=s.get('codec_name')) for s in payload.get('streams', []) if s.get('disposition', {}).get('attached_pic')], 'codec': stream.get('codec_name', ''), 'rate': int(stream.get('sample_rate') or 0),
+    result = {'container': INPUT_FORMATS[path.suffix.lower()], 'extension': path.suffix.lower(), 'artwork': [dict(index=s['index'], codec=s.get('codec_name')) for s in payload.get('streams', []) if s.get('disposition', {}).get('attached_pic')], 'codec': stream.get('codec_name', ''), 'rate': int(stream.get('sample_rate') or 0),
               'channels': int(stream.get('channels') or 0),
               'bits': int(stream.get('bits_per_raw_sample') or stream.get('bits_per_sample') or 0),
               'sample_format': stream.get('sample_fmt', ''), 'profile': stream.get('profile', ''), 'index': stream['index'],

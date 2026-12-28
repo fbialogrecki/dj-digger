@@ -1,4 +1,12 @@
 {
+  "fpcalc_license": {
+    "url": "https://raw.githubusercontent.com/acoustid/chromaprint/v1.6.2/LICENSE.md",
+    "sha256": "562cfe59627e0c4e8e3b066f3ff2e9736f83811ffe4c6c2c7796595aa7595ebd"
+  },
+  "fpcalc": {
+    "url": "https://github.com/acoustid/chromaprint/releases/download/v1.6.2/chromaprint-fpcalc-1.6.2-windows-x86_64.zip",
+    "sha256": "b74369726676670af3ab0eadff45f960cf969fdf4a87a971ba37eaf8d530e874"
+  },
   "ffmpeg": {
     "url": "https://github.com/GyanD/codexffmpeg/releases/download/8.1.2/ffmpeg-8.1.2-essentials_build.zip",
     "sha256": "db580001caa24ac104c8cb856cd113a87b0a443f7bdf47d8c12b1d740584a2ec"

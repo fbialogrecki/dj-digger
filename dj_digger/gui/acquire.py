@@ -104,6 +104,9 @@ class AcquireJobs:
         finally:
             if started and not self.closing:
                 self.send('acquireReport', acquire_report(acquired, len(await self.io(acquired.run.retry_keys))))
+                if self.scan_library and any(d.download and d.download.kind == 'downloaded'
+                                             for d in acquired.run.dispositions.values()):
+                    self.match_saved()
 
     async def acquire_all(self, acquired, handle):
         """The whole order of a run. Free first: gates, the stores, then the store search. Store first: the

@@ -20,7 +20,7 @@ def main():
         raise SystemExit('Build the DMG natively on an Apple Silicon Mac.')
     os.chdir(ROOT)
     tools = {}
-    for name in ('ffmpeg', 'ffprobe'):
+    for name in ('ffmpeg', 'ffprobe', 'fpcalc'):
         executable = shutil.which(name)
         if not executable:
             raise SystemExit(f'Install {name} before building the DMG.')
@@ -44,7 +44,7 @@ def main():
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(distribution.locate_file(entry), target)
     # Include available notices from the installed FFmpeg formula and dependencies.
-    prefixes = subprocess.check_output(['brew', '--prefix', 'ffmpeg'], text=True).splitlines()
+    prefixes = subprocess.check_output(['brew', '--prefix', 'ffmpeg', 'chromaprint'], text=True).splitlines()
     formulae = subprocess.check_output(['brew', 'deps', '--installed', 'ffmpeg'], text=True).splitlines()
     if formulae:
         prefixes += subprocess.check_output(['brew', '--prefix', *formulae], text=True).splitlines()

@@ -1,5 +1,4 @@
-"""Files matched after an import, their suggestions, and an undo that names its own change."""
-import asyncio
+"""Files matched after an import, no review queue, and an undo that names its own change."""
 from types import SimpleNamespace
 
 import pytest
@@ -27,16 +26,7 @@ def music(worker, tmp_path):  # noqa: F811
     return folder
 
 
-async def answered(worker, action, values):  # noqa: F811
-    task = asyncio.ensure_future(action)
-    while not worker.questions and not task.done():
-        await asyncio.sleep(.01)
-    for future in list(worker.questions.values()):
-        future.set_result(values)
-    await task
-
-
-def test_an_import_links_the_exact_file_and_only_suggests_the_rest(worker, music, monkeypatch):  # noqa: F811
+def test_an_import_links_the_exact_file_without_prompting_for_the_rest(worker, music, monkeypatch):  # noqa: F811
     from dj_digger.scanner import LocalScanner
     walks, scan = [], LocalScanner.scan
     monkeypatch.setattr(LocalScanner, 'scan', lambda self, *a, **k: walks.append(1) or scan(self, *a, **k))
@@ -45,23 +35,52 @@ def test_an_import_links_the_exact_file_and_only_suggests_the_rest(worker, music
     run(worker, worker.action_match_imported(imported))
     assert state.local_file('11') == str(music / 'DJ - Certain.wav')
     assert state.local_file('12') is None and state.local_file('13') is None
-    assert worker.suggested_files() == {'12': (str(music / 'DJ - Looser (Extended Mix).wav'), 'DJ - Looser')}
-    assert last(worker, 'fileSuggestions') == {'count': 1} and last(worker, 'message')['action'] == 'check_files'
-    # The window never went busy, and the next import reads the same scan.
-    assert not [values for kind, values in worker.events if kind == 'busy']
+    assert last(worker, 'message')['args'] == [1]
+    # Rescan names after a later import, but reuse the inspected recordings.
+    monkeypatch.setattr('dj_digger.media.probe', lambda *args: pytest.fail('unchanged media was probed again'))
     run(worker, worker.action_match_imported(imported))
-    assert len(walks) == 1 and last(worker, 'message')['args'] == [0, 1]
-
-    # Nothing is ticked at first, and an unticked file is linked to nothing.
-    run(worker, answered(worker, worker.action_check_files({}), {'files': {}}))
-    assert last(worker, 'question')['fields'][0]['ticked'] == []
-    assert state.local_file('12') is None and last(worker, 'fileSuggestions') == {'count': 0}
-    run(worker, worker.action_match_imported(imported))
-    run(worker, answered(worker, worker.action_check_files({}), {'files': {'12': True, 'spoof': True}}))
-    assert state.local_file('12') == str(music / 'DJ - Looser (Extended Mix).wav') and state.get('12') == GOT
-    run(worker, worker.action_undo({'token': last(worker, 'message')['undo']}))
+    assert len(walks) == 2
+    assert not [kind for kind, _ in worker.events if kind in ('busy', 'question', 'fileSuggestions')]
     assert state.local_file('12') is None and state.get('12') == NEW
     assert before == {path.name: path.stat().st_mtime_ns for path in music.iterdir()}
+
+
+def test_desktop_start_matches_closed_playlists_without_opening_a_dialog(tmp_path):
+    import threading
+
+    from dj_digger.config import AppConfig
+    from dj_digger.gui.backend import Backend
+    from dj_digger.services.runtime import ApplicationServices
+    from dj_digger.state import TrackState
+
+    folder = tmp_path / 'recordings'
+    folder.mkdir()
+    state = TrackState(tmp_path / 'state.db')
+    config = AppConfig()
+    config.scan_directories = [str(folder)]
+    for i, title in enumerate(('Alpha', 'Beta', 'Skipped'), 1):
+        audio(folder / f'DJ - {title}.wav')
+        track = Track(title, '', artist='DJ', id=i, duration=100)
+        record = CrateRecord(f'https://soundcloud.com/dj/sets/{i}', title, tracks=[track], provider_id=i)
+        state.db.save_crate(record.to_json())
+    state.set('3', SKIP, record.scope)
+    finished, events = threading.Event(), []
+
+    def emit(kind, values):
+        events.append(kind)
+        if kind == 'operationProgress' and values['state'] == 'finished':
+            finished.set()
+
+    backend = Backend(emit, lambda: ApplicationServices(state=state, config=config), scan_library=True)
+    try:
+        backend.submit('start')
+        assert finished.wait(10)
+        assert not {'question', 'error', 'busy', 'fileSuggestions'}.intersection(events)
+        assert [state.get(str(i)) for i in range(1, 4)] == [GOT, GOT, NEW]
+        assert state.get('3', record.scope) == SKIP and not state.local_file('3')
+    finally:
+        backend.close()
+        backend.thread.join(5)
 
 
 def test_a_notices_undo_takes_back_its_own_change_only(worker):  # noqa: F811
@@ -91,33 +110,32 @@ def test_a_notices_undo_takes_back_its_own_change_only(worker):  # noqa: F811
     assert state.get('3') == NEW and not worker.undo and not worker.undo_tokens
 
 
-def test_a_match_only_suggests_a_file_the_person_took_away(worker, music):  # noqa: F811
+def test_a_match_respects_a_file_the_person_took_away(worker, music):  # noqa: F811
     state, imported = worker.services.state, {'sources': ['https://soundcloud.com/dj/sets/new']}
     file = str(music / 'DJ - Certain.wav')
 
     def again():
-        worker.file_suggestions.clear()
         run(worker, worker.action_match_imported(imported))
-        return state.get('11'), state.local_file('11'), '11' in worker.suggested_files()
-    assert again() == (GOT, file, False)
+        return state.get('11'), state.local_file('11')
+    assert again() == (GOT, file)
     detached = state.detach(['11'])
-    assert again() == (GOT, None, True)
+    assert again() == (GOT, None)
     state.reset_global(['11'])
-    assert again() == (NEW, None, True)
+    assert again() == (NEW, None)
     restarted = Database(state.db.path)
     assert restarted.is_skipped(REFUSED_FILE, '11')
     restarted.close()
-    # The ticked suggestion is the person's own link.
+    # An explicit file assignment overrides the rejection.
     linked = state.set_many([('11', GOT)], files={'11': file})
-    assert again() == (GOT, file, False)
+    assert again() == (GOT, file)
     # Undo gives back what was before each decision, the permission to link included.
     state.undo(linked)
-    assert again() == (NEW, None, True)
+    assert again() == (NEW, None)
     state.set_many([('11', GOT)])
-    assert again() == (GOT, None, True)
-    assert state.undo(detached) and again() == (GOT, file, False)
+    assert again() == (GOT, None)
+    assert state.undo(detached) and again() == (GOT, file)
     # A reset alone keeps the link, but never lets the match say Owned again; a download does.
     state.reset_global(['11'])
-    assert again() == (NEW, file, False)
+    assert again() == (NEW, file)
     state.set_local_file('11', file)
-    assert again() == (GOT, file, False) and not state.db.is_skipped(REFUSED_FILE, '11')
+    assert again() == (GOT, file) and not state.db.is_skipped(REFUSED_FILE, '11')

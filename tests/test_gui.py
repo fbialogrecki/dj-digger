@@ -878,7 +878,7 @@ def test_empty_replace_selection_reports_instead_of_crashing(backend, tmp_path):
     assert 'No audio files selected' in event[1]['text']
 
 
-def test_title_only_scan_match_waits_for_a_tick_and_never_plays(backend, tmp_path, monkeypatch):
+def test_title_only_scan_match_is_ignored_and_never_plays(backend, tmp_path, monkeypatch):
     from dj_digger.models import Track
     from dj_digger.rows import Row
     worker, events = backend
@@ -894,11 +894,8 @@ def test_title_only_scan_match_waits_for_a_tick_and_never_plays(backend, tmp_pat
     worker.submit('scan', {})
     row = wait_event(events, 'rows')['rows'][0]
     assert not row['path'] and row['status'] != 'got'
-    assert wait_event(events, 'fileSuggestions') == {'count': 1}
+    assert wait_event(events, 'message')['text'] == 'No new files found'
     assert worker.playable(worker.rows[0].track).local_path is None
-    # A decision that names a file, or detaching one, answers the suggestion.
-    worker.services.state.set_many([('7', 'got')], files={'7': str(tmp_path / 'other.wav')})
-    assert not worker.suggested_files()
 
 
 def test_a_track_without_an_id_says_there_is_nothing_to_stream(backend):

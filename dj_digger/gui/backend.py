@@ -116,7 +116,7 @@ class _Prefetch:
 
 class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueue):
     def __init__(self, emit, services_factory=ApplicationServices, connect_browser=False, check_updates=False,
-                 refresh_playlists=False, watch_volumes=False):
+                 refresh_playlists=False, watch_volumes=False, scan_library=False):
         self.emit = emit
         self.provider_revision = 0
         self.youtube = YouTubeSession(lambda: self.submit("youtube_disconnected"))
@@ -164,8 +164,7 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
         self.last_export = None
         self.owned_pending = None
         self.provisional_scope = ""
-        # Files that may be a track's (gui/file_matches.py): key -> (path, label). Never played or owned until ticked.
-        self.file_suggestions = {}
+        self.scan_library = scan_library
         # Imports in line (gui/import_queue.py) as (key, action, title, values), and the key of the running one.
         self.waiting_imports, self.running_import = [], None
         self.match_lock = asyncio.Lock()
@@ -381,6 +380,8 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
         welcome = not config.onboarded and (config.first_run or not self.saved_playlists)
         self.send("youtubeState", {"connected": False})
         self.send('ready', {'volume': config.volume, 'welcome': welcome})
+        if self.scan_library:
+            self.match_saved()
         if self.refresh_claimed is not None:
             self._start('refresh_saved_playlists', {})
         if self.connect_browser_link and getattr(self.services, 'browser_link', None) is not None:
@@ -492,6 +493,8 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
             if changed and not self.closing:
                 try:
                     await self.sidebar(quiet=True)
+                    if self.scan_library:
+                        self.match_saved()
                 except Exception as exc:
                     LOGGER.debug('Saved playlist sidebar refresh failed: type=%s', type(exc).__name__)
 
@@ -573,6 +576,8 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
             return False
         if changed and not self.closing:
             await self.sidebar(quiet=True)
+            if self.scan_library:
+                self.match_imported(url)
         # The read refreshes the group's canonical record; another saved copy of the same set stays unchecked.
         return bool(confirmed) and any(group[0] == url for _, group in matching)
 
@@ -1010,8 +1015,8 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
                     await self.publish(record.active_tracks, record.title, self.generation)
                 if record and not record.partial and not handle.cancel.is_set():
                     self.send("playlistImported", {"provider": record.provider, "source": record.source})
+                    self.match_imported(record.source)
                     if adding:
-                        self.match_imported(record.source)
                         if not show:
                             self.import_event(record.provider, 'ok', record.source)
                         return record
