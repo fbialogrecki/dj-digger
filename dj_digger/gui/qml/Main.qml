@@ -1002,6 +1002,8 @@ ApplicationWindow {
             Action { text: qsTr("Refresh"); shortcut: "R"; enabled: !desktop.busy && (root.remoteView || root.folderView); onTriggered: desktop.action("refresh") }
             Action { text: qsTr("Scan local library"); property string tip: qsTr("Find these tracks among the files in your scan folders")
                      enabled: !desktop.busy; onTriggered: desktop.action("scan") }
+            Action { text: qsTr("Local copies…"); onTriggered: desktop.action("local_copies") }
+            Action { text: qsTr("Download history…"); onTriggered: desktop.action("download_history") }
             Action { text: qsTr("Resume interrupted export…"); property string tip: qsTr("Finish an audio export to a folder that was cut short")
                      enabled: !desktop.busy; onTriggered: desktop.action("resume") }
             AppSeparator {}
@@ -2225,7 +2227,7 @@ ApplicationWindow {
                         idle: !root.loaded && !desktop.loadingTrackKey
                         readonly property real side: Math.min(player.height - 20, Math.max(72, (player.width - 440) * .8))
                         Layout.preferredWidth: side; Layout.preferredHeight: side; Layout.alignment: Qt.AlignVCenter
-                        seed: desktop.loadingTrackKey || desktop.audioKey
+                        seed: desktop.loadingTrackKey || (desktop.nowPlaying.key === desktop.audioKey && desktop.nowPlaying.vinylSeed) || desktop.audioKey
                         spinning: desktop.playing && !desktop.loadingTrackKey
                         ready: !desktop.loadingTrackKey && waveform.ready
                         artwork: desktop.artwork

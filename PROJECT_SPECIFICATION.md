@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-28 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.7.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5558<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5589<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2324 |
+| 3 | User-visible capabilities | 225–2344 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–288 |
 | 3.3 | ↳ Track statuses | 289–329 |
 | 3.4 | ↳ Audio preview | 330–600 |
-| 3.5 | ↳ Downloads and local-file matching | 601–867 |
-| 3.6 | ↳ Store purchase assistance | 868–1043 |
-| 3.7 | ↳ Local library, analysis and audio export | 1044–1396 |
-| 3.8 | ↳ Qt Quick desktop | 1397–2324 |
-| 4 | System context and data flow | 2325–2377 |
-| 4.1 | ↳ Context diagram | 2327–2354 |
-| 4.2 | ↳ Collection-to-library flow | 2355–2377 |
-| 5 | Repository layout and component ownership | 2378–2487 |
-| 5.1 | ↳ Entry, orchestration, and models | 2380–2395 |
-| 5.2 | ↳ Network and external-system adapters | 2396–2435 |
-| 5.3 | ↳ Persistence, local media, and UI | 2436–2487 |
-| 6 | Runtime architecture and environments | 2488–2747 |
-| 6.1 | ↳ Runtime and dependencies | 2490–2520 |
-| 6.2 | ↳ Concurrency and lifecycle | 2521–2694 |
-| 6.3 | ↳ Local paths and environment variables | 2695–2747 |
-| 7 | Data model and persistence | 2748–3010 |
-| 7.1 | ↳ Domain objects and identity | 2750–2790 |
-| 7.2 | ↳ SQLite schema and invariants | 2791–2905 |
-| 7.3 | ↳ Crate persistence and deletion | 2906–2937 |
-| 7.4 | ↳ Configuration and credential stores | 2938–3010 |
-| 8 | Public interfaces and contracts | 3011–3190 |
-| 8.1 | ↳ CLI arguments and exit behavior | 3013–3078 |
-| 8.2 | ↳ JSON and CSV summary input | 3079–3175 |
-| 8.3 | ↳ URL-opening contract | 3176–3190 |
-| 9 | Authentication and authorization | 3191–3301 |
-| 9.1 | ↳ SoundCloud authentication | 3193–3249 |
-| 9.2 | ↳ Gate action consent | 3250–3280 |
-| 9.3 | ↳ YouTube desktop authorization | 3281–3301 |
-| 10 | External integrations | 3302–4550 |
-| 10.1 | ↳ SoundCloud API and media | 3304–3375 |
-| 10.2 | ↳ Link hubs and download gates | 3376–3629 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3399–3525 |
-| 10.2 · block | ↳ ↳ ToneDen | 3527–3591 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3593–3609 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3611–3629 |
-| 10.3 | ↳ Browsers and clipboard | 3630–4352 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4353–4503 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4504–4550 |
-| 11 | Security requirements and threat model | 4551–4871 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4553–4571 |
-| 11.2 | ↳ Secret and personal-data handling | 4572–4590 |
-| 11.3 | ↳ File and mutation safety | 4591–4636 |
-| 11.4 | ↳ Browser-extension trust boundary | 4637–4871 |
-| 12 | Privacy, lifecycle, and retention | 4872–5033 |
-| 12.1 | ↳ Data stored locally | 4874–4933 |
-| 12.2 | ↳ Data sent to third parties | 4934–5002 |
-| 12.3 | ↳ User-controlled deletion | 5003–5033 |
-| 13 | Failure behavior and current limitations | 5034–5239 |
-| 13.1 | ↳ Error isolation and reporting | 5036–5073 |
-| 13.2 | ↳ Confirmed limitations | 5074–5239 |
-| 14 | Verification, CI, and release | 5240–5506 |
-| 14.1 | ↳ Offline and live test suites | 5242–5336 |
-| 14.2 | ↳ Continuous integration and publishing | 5337–5489 |
-| 14.3 | ↳ Specification-map verification | 5490–5506 |
-| 15 | References | 5507–5558 |
-| 15.1 | ↳ Primary implementation evidence | 5509–5540 |
-| 15.2 | ↳ User and historical documentation | 5541–5558 |
+| 3.5 | ↳ Downloads and local-file matching | 601–885 |
+| 3.6 | ↳ Store purchase assistance | 886–1061 |
+| 3.7 | ↳ Local library, analysis and audio export | 1062–1414 |
+| 3.8 | ↳ Qt Quick desktop | 1415–2344 |
+| 4 | System context and data flow | 2345–2397 |
+| 4.1 | ↳ Context diagram | 2347–2374 |
+| 4.2 | ↳ Collection-to-library flow | 2375–2397 |
+| 5 | Repository layout and component ownership | 2398–2507 |
+| 5.1 | ↳ Entry, orchestration, and models | 2400–2415 |
+| 5.2 | ↳ Network and external-system adapters | 2416–2455 |
+| 5.3 | ↳ Persistence, local media, and UI | 2456–2507 |
+| 6 | Runtime architecture and environments | 2508–2767 |
+| 6.1 | ↳ Runtime and dependencies | 2510–2540 |
+| 6.2 | ↳ Concurrency and lifecycle | 2541–2714 |
+| 6.3 | ↳ Local paths and environment variables | 2715–2767 |
+| 7 | Data model and persistence | 2768–3039 |
+| 7.1 | ↳ Domain objects and identity | 2770–2810 |
+| 7.2 | ↳ SQLite schema and invariants | 2811–2934 |
+| 7.3 | ↳ Crate persistence and deletion | 2935–2966 |
+| 7.4 | ↳ Configuration and credential stores | 2967–3039 |
+| 8 | Public interfaces and contracts | 3040–3219 |
+| 8.1 | ↳ CLI arguments and exit behavior | 3042–3107 |
+| 8.2 | ↳ JSON and CSV summary input | 3108–3204 |
+| 8.3 | ↳ URL-opening contract | 3205–3219 |
+| 9 | Authentication and authorization | 3220–3330 |
+| 9.1 | ↳ SoundCloud authentication | 3222–3278 |
+| 9.2 | ↳ Gate action consent | 3279–3309 |
+| 9.3 | ↳ YouTube desktop authorization | 3310–3330 |
+| 10 | External integrations | 3331–4579 |
+| 10.1 | ↳ SoundCloud API and media | 3333–3404 |
+| 10.2 | ↳ Link hubs and download gates | 3405–3658 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3428–3554 |
+| 10.2 · block | ↳ ↳ ToneDen | 3556–3620 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3622–3638 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3640–3658 |
+| 10.3 | ↳ Browsers and clipboard | 3659–4381 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4382–4532 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4533–4579 |
+| 11 | Security requirements and threat model | 4580–4900 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4582–4600 |
+| 11.2 | ↳ Secret and personal-data handling | 4601–4619 |
+| 11.3 | ↳ File and mutation safety | 4620–4665 |
+| 11.4 | ↳ Browser-extension trust boundary | 4666–4900 |
+| 12 | Privacy, lifecycle, and retention | 4901–5064 |
+| 12.1 | ↳ Data stored locally | 4903–4964 |
+| 12.2 | ↳ Data sent to third parties | 4965–5033 |
+| 12.3 | ↳ User-controlled deletion | 5034–5064 |
+| 13 | Failure behavior and current limitations | 5065–5270 |
+| 13.1 | ↳ Error isolation and reporting | 5067–5104 |
+| 13.2 | ↳ Confirmed limitations | 5105–5270 |
+| 14 | Verification, CI, and release | 5271–5537 |
+| 14.1 | ↳ Offline and live test suites | 5273–5367 |
+| 14.2 | ↳ Continuous integration and publishing | 5368–5520 |
+| 14.3 | ↳ Specification-map verification | 5521–5537 |
+| 15 | References | 5538–5589 |
+| 15.1 | ↳ Primary implementation evidence | 5540–5571 |
+| 15.2 | ↳ User and historical documentation | 5572–5589 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -703,8 +703,13 @@ The first download ever also shows a message naming the download folder.
 Downloads use at most eight worker threads. Each gate flow uses its own HTTP
 session because cookies are flow state. A file finished in the user's browser is copied
 to a temporary file and validated. Only after exclusive publication of a nonempty final file
-does the app ask the extension to discard the browser copy. A failed cleanup leaves the published file usable (§10.2). Completed downloads store their local path and mark
-the track `got`. While a batch runs, each row shows its own state in the desktop:
+does the app ask the extension to discard the browser copy. A failed cleanup leaves the published file usable (§10.2). Completed audio downloads store their local path and mark
+the track `got` unless a manual assignment or pending rename takes precedence.
+Library → Download history lists successful publications, including ZIP, RAR and 7z
+archives, which never become playable links. The download client reports whether
+the actual transfer used the gate through `on_resolved`. A resolved URL, failed
+transfer, cart action or file found by a scan creates no history event.
+While a batch runs, each row shows its own state in the desktop:
 the transfer's progress, a half bar while it is handed to the browser pass or waits
 for another step, a full bar once its file is in, and no bar with "✗ Failed" in its Status cell when it failed;
 a gate whose page answers 404 or 410 fails at once with "the gate page no longer exists" and is
@@ -821,7 +826,14 @@ The scanner checks cancellation between files and while running each process. Co
 inspections survive a restart. Local fingerprint comparison tolerates small encoder offsets
 and requires close durations. It can recover a previously linked recording under another
 name and distinguish duplicate copies from different recordings. No fingerprint is created
-from remote playback, previews or streams.
+from remote playback, previews or streams. For files of at least 150 seconds
+with a usable opening, two more 28-second samples cover the middle and the
+section ending two seconds before the end. All three must agree within the
+encoder tolerance. For short or uninformative audio the scanner instead checks
+exact file bytes with SHA-256. Conflicting versions and ISRCs veto grouping.
+Two workers inspect batches of at most 16 files. Completed batches persist
+by signature. Library → Local copies lists groups of currently present files
+after rechecking signatures. Grouping never deletes files or merges track keys.
 
 The desktop links a unique match as Owned without a review queue. It compares artist credits
 (including the artist named in a SoundCloud title), normalized titles, mix credits, embedded
@@ -839,7 +851,13 @@ known volume; inaccessible or replaced roots retain their records. Directory
 inode/device tracking prevents symlink cycles. Only file-provenance `got` marks
 are eligible for clearing. A missing indexed file leaves an unlinked `got` intact,
 even for an exact filename match. Automatic scans capture per-key observations before
-the directory walk and cannot replace a later decision.
+the directory walk and cannot replace a later decision. An inaccessible parent
+does not block a search for a different accessible copy. A unique match on
+device, file ID, size and modification time can recover a rename, including a
+download moved before inspection. Previously identified recordings require a
+verified member of the same group. A changed file at the same path loses its
+automatic link unless reidentified. An unchanged match keeps its status timestamp.
+Manual links, resets and refusals take precedence over automatic recovery.
 
 The desktop backend's `assign_file` accepts one source track and an existing
 audio file supported by the local library. A folder `scan_owned` uses the
@@ -1504,7 +1522,9 @@ other track is ignored and the picture is cleared when another track loads. Its
 surface carries a barcode of the track: 18 to 27 radial marks spread evenly
 around the record, each placed at random within its own slot, spanning the
 whole groove, its inner or outer half, its middle, or its thirds with a gap,
-with dots, laid out by a seeded generator so a track always draws the same code. The record turns
+with dots, laid out by a seeded generator. Verified local copies share the recording
+ID as their `vinylSeed`. Other tracks use the track key. The barcode has no role
+in matching or ownership. The record turns
 while the track plays; with the kick light the backdrop crossfades toward its
 peak colours. The backdrop is never dimmed. The cover is square and shrinks with a narrow
 panel, down to 72 px, and is hidden only below 480 px. These
@@ -2856,7 +2876,16 @@ storage forms. Media identity lookup uses the JSON index for candidates and
 compares exact Python integers before limiting results, preventing numeric
 rounding from conflating distinct IDs.
 
-New libraries use `PRAGMA user_version=8`. Version 8 adds
+New libraries use `PRAGMA user_version=9`. Version 9 adds
+`recording_copies(media_id, signature, recording_id, evidence)` with a local opaque
+recording ID and cached comparison data, `recording_links(key, recording_id, origin)`
+for manual, download and scan provenance, and `download_history` with a row per
+publication. The event stores UTC time, source category, safe track and product IDs
+when available, original path, format, size and signature. Media and recording
+IDs can be filled in after successful inspection. History and the current file
+link are committed together. Existing marks are never backdated into history.
+
+Version 8 adds
 `csv_skip_recovery(source, digest)` keyed by CSV source without a cascading
 crate reference. The migration leaves existing decisions untouched and does
 not infer recovery records for previously deleted lists.
@@ -3705,8 +3734,8 @@ beyond that: `profile-panel` (a profile import opens a panel) and, while `soundc
 while the running desktop names it, so an older desktop gets neither a profile from a page nor a question it does not know,
 and an older extension ignores the field. The other `args` are `title`,
 `artist`, `playing`, `position` and `duration` (seconds) with `at` (the epoch seconds
-the position was read), `seed` (Main.qml's cover hash of the track key, never the
-key), `artwork` (a 192 px JPEG `data:` URL, left out above 48 KB), `jobs` (`busy`, `label`
+the position was read), `seed` (Main.qml's numeric cover hash of the local recording
+ID or track key), `artwork` (a 192 px JPEG `data:` URL, left out above 48 KB), `jobs` (`busy`, `label`
 — the status bar's English job or import stage —, `done`, `total`, from the backend's
 `busy` and `importProgress` events on older desktops), `needs` (the gates of an open "Some gates need you"
 question, else 0) and, once the window has reported them, `colors` (the pair's four
@@ -4929,7 +4958,9 @@ There is no general expiry or automatic retention period for the database,
 configuration, credentials, downloads, or cache. Deleting a playlist keeps
 separate track decisions and file bindings (§12.3). The YouTube session expires
 within one hour (§10.5). Missing scanned files remove cache/provenance records
-as described in §3.5.
+as described in §3.5. Local recording identities and download history remain in the
+library across playlist removal and file moves. History omits private URLs, tokens,
+browser activity and payment data. It does not establish a purchase.
 
 ### 12.2 Data sent to third parties
 

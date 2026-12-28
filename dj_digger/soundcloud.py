@@ -497,6 +497,7 @@ class SoundCloudClient:
         directory: Path,
         *,
         gate_url: str | None = None,
+        on_resolved: Callable[[bool], None] | None = None,
         on_progress: Callable[[int, int | None], None] | None = None,
         session: requests.Session | None = None,
         cancel: threading.Event | None = None,
@@ -516,12 +517,14 @@ class SoundCloudClient:
             transfer = self._injected_transfer_session or create_requests_session()
             try:
                 return self.download_track(track, directory, gate_url=gate_url,
-                    on_progress=on_progress, session=transfer, cancel=cancel)
+                    on_progress=on_progress, session=transfer, cancel=cancel, on_resolved=on_resolved)
             finally:
                 if transfer is not self._injected_transfer_session:
                     transfer.close()
         check_cancelled(cancel)
         download_url, gate_derived = self._resolve_download_url(track, gate_url, session, cancel)
+        if on_resolved:
+            on_resolved(gate_derived)
         check_cancelled(cancel)
         directory = Path(directory)
         directory.mkdir(parents=True, exist_ok=True)

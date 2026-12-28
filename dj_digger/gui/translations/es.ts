@@ -4,6 +4,14 @@
   <context>
     <name>Main</name>
     <message>
+      <source>Local copies…</source>
+      <translation>Copias locales…</translation>
+    </message>
+    <message>
+      <source>Download history…</source>
+      <translation>Historial de descargas…</translation>
+    </message>
+    <message>
       <source>Images</source>
       <translation>Imágenes</translation>
     </message>
@@ -1459,6 +1467,22 @@
   </context>
   <context>
     <name>Bridge</name>
+    <message>
+      <source>Local copies</source>
+      <translation>Copias locales</translation>
+    </message>
+    <message>
+      <source>Download history</source>
+      <translation>Historial de descargas</translation>
+    </message>
+    <message>
+      <source>No downloads recorded yet</source>
+      <translation>Aún no se han registrado descargas</translation>
+    </message>
+    <message>
+      <source>No duplicate recordings found</source>
+      <translation>No se han encontrado grabaciones duplicadas</translation>
+    </message>
     <message>
       <source>SoundCloud playlist sync</source>
       <translation>Sincronización de listas de SoundCloud</translation>

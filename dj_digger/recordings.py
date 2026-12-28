@@ -7,11 +7,12 @@ import struct
 from . import media
 
 
-def fingerprint(path, cancel=None):
+def fingerprint(path, cancel=None, *, start=0, length=120):
     """Only decoded local PCM enters fpcalc. It never opens a URL or parses a playlist."""
     fpcalc = media.binary("fpcalc")
-    pcm = media.run([media.binary("ffmpeg"), "-nostdin", "-v", "error", *media.input_args(path),
-                     "-map", "0:a:0", "-threads", "1", "-t", "120", "-ac", "1", "-ar", "11025",
+    seek = ["-ss", str(start)] if start else []
+    pcm = media.run([media.binary("ffmpeg"), "-nostdin", "-v", "error", *seek, *media.input_args(path),
+                     "-map", "0:a:0", "-threads", "1", "-t", str(length), "-ac", "1", "-ar", "11025",
                      "-f", "s16le", "pipe:1"], cancel=cancel, timeout=45, output_limit=3_000_000)
     output = media.run([fpcalc, "-format", "s16le", "-rate", "11025", "-channels", "1", "-plain", "-raw", "-"],
                        input_bytes=pcm, cancel=cancel, timeout=15, output_limit=64_000)

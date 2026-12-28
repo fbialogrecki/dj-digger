@@ -16,7 +16,7 @@ from pathlib import Path
 from time import monotonic
 from uuid import uuid4
 
-from .. import auth, links, private_json, volumes
+from .. import auth, copies, links, private_json, volumes
 from ..analysis import key_names
 from ..cart_models import CartCancelled
 from ..config import LOG_LEVELS, PLAYLIST_SYNC_MODES, is_real_email, real_name, valid_bpm_range
@@ -195,6 +195,7 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
         # the details last shown, the small cover for the loaded key, and what was last queued.
         self.browser_look = {}
         self.now_playing = {}
+        self.recording_seeds = {}
         self.now_playing_track = None
         self.browser_artwork = ('', '')
         self.browser_default_art = ''
@@ -370,6 +371,7 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
         self.local = LocalLibrary(self.services.state.db, state=self.services.state)
         from ..export import recover
         messages = await self.io(recover, self.services.state.db)
+        self.recording_seeds = await self.io(self.services.state.db.recording_seeds)
         await self.sidebar()
         self.volumes.start()
         if messages:
@@ -2979,7 +2981,7 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
             track, key = p.loaded.track, p.loaded.track.key
             shown = self.now_playing if self.now_playing.get('key') == key else {}
             state.update(title=shown.get('name') or track.title or track.label, artist=shown.get('artist', track.artist or ''),
-                         playing=bool(p.playing), seed=cover_hash(key), position=round(p.position, 1),
+                         playing=bool(p.playing), seed=cover_hash(shown.get('vinylSeed') or key), position=round(p.position, 1),
                          duration=round(p.duration, 1),
                          artwork=self.browser_artwork[1] if self.browser_artwork[0] == key else '')
         # A seek changes the position on purpose; otherwise the position alone waits its turn.
@@ -3106,6 +3108,8 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
         classic, camelot = key_names(t.key_signature) or ('', '')
         self.now_playing = dict(key=p.loaded.track.key, artist=t.artist or '', name=t.title or t.label,
                                 bpm=float(self.effective_bpm(t) or 0), classicKey=classic, camelot=camelot)
+        if seed := self.recording_seeds.get(p.loaded.track.local_path):
+            self.now_playing['vinylSeed'] = seed
         self.send('nowPlaying', self.now_playing)
         self.publish_browser()
 
@@ -3274,6 +3278,18 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
                     self.publish_audio()
         finally:
             self.seeking = False
+
+    async def action_download_history(self, values):
+        events = await self.io(self.services.state.db.download_history)
+        lines = [f"{e['saved']}   {e['source']}   {e['product'] or e['key'] or ''}\n{e['path']}" for e in events]
+        await self.ask('Download history', '' if lines else 'No downloads recorded yet',
+                       [field('log', '', '\n\n'.join(lines), 'log')], ok='Close')
+
+    async def action_local_copies(self, values):
+        groups = await self.io(copies.available_copies, self.services.state.db)
+        text = '\n\n'.join('\n'.join(group) for group in groups)
+        await self.ask('Local copies', '' if groups else 'No duplicate recordings found',
+                       [field('log', '', text, 'log')], ok='Close')
 
     async def action_logs(self, values):
         from ..logging_setup import diagnostics_snapshot

@@ -48,15 +48,18 @@ class FileMatches:
             handle.files(0)
             await self.io(scanner.scan, cancel=handle.cancel, progress=handle.files)
             check_cancelled(handle.cancel)
-            if tracks and isinstance(scanner, LocalScanner):
+            if isinstance(scanner, LocalScanner) and (tracks or asked):
                 scanner.recordings = await self.io(
                     recognition.build_index, state.db, sorted(scanner.paths), tracks, observations, handle.cancel,
                     handle.files, local=self.local)
+                self.recording_seeds = await self.io(state.db.recording_seeds)
+                if self.now_playing:
+                    self.publish_now_playing(self.now_playing_track)
 
             if tracks:
                 await self.io(self.services.library.match_tracks, tracks, scanner, observations=observations,
                               cancel=handle.cancel, progress=lambda n, total: handle.report('', n, total))
-            count = sum(not observations[k].path and bool(state.local_file(k)) for k in {t.key for t in tracks})
+            count = sum(bool(path := state.local_file(k)) and observations[k].path != path for k in observations)
             if count or asked or any(observations[t.key].path != state.local_file(t.key) for t in tracks):
                 await self.refresh_rows()
             if count or asked:

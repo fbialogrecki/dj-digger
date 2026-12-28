@@ -256,8 +256,12 @@ class Database:
                 if not item.previous or (item.status, item.path, item.manual) != (
                         item.previous.status, item.previous.path, item.previous.manual):
                     self.set_track_state(item.key, item.status, item.path)
+                    conn.execute("DELETE FROM recording_links WHERE key=?", (item.key,))
                     if item.manual:
                         conn.execute("INSERT OR IGNORE INTO manual_files VALUES(?)", (item.key,))
+                        conn.execute("""INSERT INTO recording_links SELECT ?,c.recording_id,'manual'
+                                        FROM media_files m JOIN recording_copies c ON m.id=c.media_id
+                                        WHERE m.path=? AND m.signature=c.signature""", (item.key, item.path))
                 if item.skipped:
                     conn.execute("INSERT OR IGNORE INTO playlist_skips VALUES(?, ?)", (scope, item.key))
                 else:
@@ -767,6 +771,84 @@ class Database:
             return row["path"] if row["variants"] == 1 else None
 
     @owned
+    def record_download(self, key, path, download, *, link):
+        safe_key, source, product, signature = download
+        size = json.loads(signature)[2] if signature else None
+        saved = datetime.now(UTC).isoformat(timespec="seconds")
+        with self.connection(write=True) as conn:
+            conn.execute("""INSERT INTO download_history
+                (key,saved,source,product,path,signature,size,format,media_id,recording_id)
+                SELECT ?,?,?,?,?,?,?,?,m.id,c.recording_id FROM (SELECT 1)
+                LEFT JOIN media_files m ON m.path=? AND m.signature=?
+                LEFT JOIN recording_copies c ON c.media_id=m.id AND c.signature=m.signature""",
+                         (safe_key, saved, source, product, path, signature, size, Path(path).suffix.lower(),
+                          path, signature))
+            if link:
+                self.set_track_state(key, "got", path)
+                conn.execute("DELETE FROM recording_links WHERE key=?", (key,))
+                self.accept_file(key)
+
+    @owned
+    def download_history(self):
+        with self.connection() as conn:
+            return [dict(row) for row in conn.execute("SELECT * FROM download_history ORDER BY id DESC")]
+
+    @owned
+    def pending_downloads(self):
+        with self.connection() as conn:
+            return [dict(row) for row in conn.execute("""SELECT id,key,path,signature FROM download_history
+                WHERE recording_id IS NULL AND signature IS NOT NULL AND format NOT IN ('.zip','.rar','.7z')
+                ORDER BY id DESC""")]
+
+    @owned
+    def identify_downloads(self, matches):
+        with self.connection(write=True) as conn:
+            conn.executemany("""UPDATE download_history SET (media_id,recording_id)=(
+                SELECT m.id,c.recording_id FROM media_files m JOIN recording_copies c
+                ON m.id=c.media_id AND m.signature=c.signature WHERE m.path=? AND m.signature=?)
+                WHERE id=? AND recording_id IS NULL""", matches)
+
+    @owned
+    def recording_copies(self):
+        with self.connection() as conn:
+            return {row['path']: dict(row) for row in conn.execute("""
+                SELECT m.path,c.* FROM recording_copies c JOIN media_files m ON m.id=c.media_id
+                WHERE m.signature=c.signature""")}
+
+    @owned
+    def recording_seeds(self):
+        with self.connection() as conn:
+            return dict(conn.execute("""SELECT m.path,c.recording_id FROM recording_copies c
+                JOIN media_files m ON m.id=c.media_id WHERE m.signature=c.signature AND m.available=1"""))
+
+    @owned
+    def recording_links(self):
+        with self.connection() as conn:
+            return dict(conn.execute("SELECT key,recording_id FROM recording_links"))
+
+    @owned
+    def save_recording_copies(self, copies):
+        with self.connection(write=True) as conn:
+            for path, signature, recording, evidence in copies:
+                row = conn.execute("SELECT id FROM media_files WHERE path=? AND signature=?",
+                                   (path, signature)).fetchone()
+                if row:
+                    conn.execute("INSERT OR REPLACE INTO recording_copies VALUES(?,?,?,?)",
+                                 (row[0], signature, recording, json.dumps(evidence)))
+
+    @owned
+    def bind_recordings(self):
+        with self.connection(write=True) as conn:
+            conn.execute("""INSERT OR IGNORE INTO recording_links
+                SELECT f.key,c.recording_id,CASE WHEN u.key IS NOT NULL THEN 'manual'
+                    WHEN EXISTS(SELECT 1 FROM download_history h WHERE h.recording_id=c.recording_id
+                                AND h.key=f.key) THEN 'download'
+                    ELSE 'scan' END
+                FROM track_local_files f JOIN media_files m ON m.path=f.path
+                JOIN recording_copies c ON c.media_id=m.id AND c.signature=m.signature
+                LEFT JOIN manual_files u ON u.key=f.key""")
+
+    @owned
     def register_media(self, path: str, signature: str, *, parent_id=None) -> dict:
         with self.connection(write=True) as conn:
             row = conn.execute('SELECT * FROM media_files WHERE path=?', (path,)).fetchone()
@@ -1074,6 +1156,8 @@ class Database:
             changed = conn.execute('UPDATE media_files SET path=?,signature=? WHERE id=? AND path=? AND signature=?',
                                    (new_path, new_signature, media_id, old_path, old_signature)).rowcount
             if changed:
+                conn.execute('UPDATE recording_copies SET signature=? WHERE media_id=? AND signature=?',
+                             (new_signature, media_id, old_signature))
                 conn.execute('UPDATE media_analysis SET signature=? WHERE media_id=? AND signature=?', (new_signature, media_id, old_signature))
                 if old_path == new_path:
                     conn.execute('UPDATE waveforms SET signature=? WHERE key=? AND signature=?',

@@ -126,7 +126,7 @@ def test_qml_menus_list_every_command_with_its_keys_and_counts(ui):
         ['Library', 'Tracks', 'Playback', 'View', 'Settings', 'Help']
     assert texts(ui, library) == ['Import playlist from link…', 'Import playlist from CSV file…', 'Add folder…', 'Import profile playlists…',
                                   'Import saved summary…', 'Connect YouTube…', 'YouTube privacy notice…', 'Open recent', 'Refresh',
-                                  'Scan local library', 'Resume interrupted export…', 'Quit']
+                                  'Scan local library', 'Local copies…', 'Download history…', 'Resume interrupted export…', 'Quit']
     assert texts(ui, playback) == ['Play / pause', 'Stop', 'Previous track', 'Next track', 'Seek backward 10 s', 'Seek forward 10 s',
                                    'Seek backward 30 s', 'Seek forward 30 s', 'Volume down', 'Volume up', 'Mute']
     assert texts(ui, view) == ['Show sidebar', 'Full screen', 'Columns', 'Compact rows', 'Reset layout']

@@ -1,6 +1,7 @@
 """Persist completed file effects independently of the lifetime of the view."""
 
 import logging
+import re
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -11,7 +12,7 @@ from typing import Literal
 
 import requests
 
-from .. import gate_models
+from .. import gate_models, media
 from .. import links as links_module
 from .. import soundcloud_errors as soundcloud
 from ..diagnostics import log_safe_text
@@ -77,23 +78,38 @@ class DownloadService:
         self.state = state
         self.metadata = metadata
 
-    def record(self, key: str, path: str | Path) -> FileResult:
+    def record(self, key: str, path: str | Path, *, source="SoundCloud", product=None) -> FileResult:
         # Once publication has succeeded, cancellation cannot undo its effect.
         path = Path(path)
         try:
-            self.state.set_local_file(key, path)
+            try:
+                signature = media.signature(path)
+            except (OSError, media.MediaError):
+                signature = None
+            safe_key = key if re.fullmatch(r"[a-zA-Z0-9._:-]{1,128}", key) else None
+            self.state.set_local_file(key, path, download=(safe_key, source, product, signature))
         except Exception:
             raise PublishedFileUnrecorded(FileResult(key, path, False)) from None
         return FileResult(key, path, True)
 
     def fetch(self, client, track, directory, **options) -> Path:
-        path = client.download_track(track, directory, **options)
-        self.record(track.key, path)
+        resolved = []
+        path = client.download_track(track, directory, on_resolved=resolved.append, **options)
+        # A direct artist file can win even when a gate URL was supplied.
+        gate = options.get("gate_url") if resolved and resolved[0] else None
+        source = "SoundCloud"
+        product = "soundcloud:" + track.key if track.key.isdecimal() else None
+        if gate:
+            source = links_module.browser_gate_site(gate) or ("Bandcamp" if is_free_page(gate) else "Gate")
+            product = track.key if re.fullmatch(r"bandcamp:[0-9]+", track.key) else None
+        self.record(track.key, path, source=source, product=product)
         return path
 
     def finish_gates(self, items, directory, cancel, *, config, status=None, attend=None, bind=None, progress=None):
         from ..gates.browser import download_hypeddit_batch_in_browser
 
+        items = list(items)
+        sources = {track.key: links_module.browser_gate_site(url) or "Gate" for track, url in items}
         result = download_hypeddit_batch_in_browser(
             items,
             directory,
@@ -109,7 +125,7 @@ class DownloadService:
         # Settle every published file even if one library write fails.
         for key, path in result.completed:
             try:
-                completed.append(self.record(key, path))
+                completed.append(self.record(key, path, source=sources.get(key, "Gate")))
             except PublishedFileUnrecorded as exc:
                 failures.append((key, exc))
         return FileBatchResult(tuple(completed), tuple(failures), result.cancelled)

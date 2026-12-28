@@ -1787,7 +1787,7 @@ def test_browser_cancellation_keeps_completed_files_and_real_errors_only(tmp_pat
 
     monkeypatch.setattr(adapter, 'download_hypeddit_batch_in_browser', lambda *a, **k: result)
     class State:
-        def set_local_file(self, key, path):
+        def set_local_file(self, key, path, *, download):
             pass
     operations = OperationCoordinator()
     handle = operations.start('Downloading')

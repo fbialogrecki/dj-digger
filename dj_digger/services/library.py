@@ -125,6 +125,7 @@ class LibraryService:
         """Resolve paths outside transactions; persist certain matches in short batches."""
         paths = {}
         pending = []
+        recordings = getattr(scanner, "recordings", None)
         for index, track in enumerate(tracks):
             if progress:
                 progress(index, len(tracks))
@@ -135,19 +136,30 @@ class LibraryService:
                 continue
             remembered = observed.path or (track.local_path if track.local_id else None)
             # A file that is there needs no parent listing to prove it is not missing.
-            stale = (bool(remembered) and not Path(remembered).is_file()
-                     and confirmed_missing(Path(remembered), self.state.db))
-            if remembered and not stale:
+            unavailable = bool(remembered) and not Path(remembered).is_file()
+            stale = unavailable and confirmed_missing(Path(remembered), self.state.db)
+            replaced = recordings is not None and track.key in recordings.replaced
+            if recordings is not None and not unavailable and (item := recordings.by_path.get(remembered)):
+                try:
+                    replaced = replaced or signature(Path(remembered)) != item.signature
+                except (OSError, MediaError):
+                    unavailable = True
+            if remembered and not replaced and (not unavailable or (not stale and recordings is None)):
                 path, confident = remembered, True
             else:
                 match = scanner.match_track(track)
                 path, confident = (match.path, match.confident) if match else (None, False)
-                stale = stale or scanner.had_stale_match(track)
+                if unavailable and not stale and not confident:
+                    paths[track.key] = remembered
+                    continue
+                stale = stale or replaced or scanner.had_stale_match(track)
             pending.append(FileMatch(track.key, path, confident, stale, observed.revision))
             if len(pending) == SCAN_BATCH:
                 paths.update(self.state.apply_file_matches(pending, previews=previews))
                 pending.clear()
         paths.update(self.state.apply_file_matches(pending, previews=previews))
+        if recordings is not None:
+            self.state.db.bind_recordings()
         if progress:
             progress(len(tracks), len(tracks))
         return paths

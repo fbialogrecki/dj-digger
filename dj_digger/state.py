@@ -272,13 +272,18 @@ class TrackState:
                 self._load()
         return key in self._manual
 
-    def set_local_file(self, key: str, path: str | Path) -> None:
+    def set_local_file(self, key: str, path: str | Path, *, download=None) -> None:
         with self._lock:
             self._load()
-            if str(key) in self._manual or (self.db.pending_renames and str(path) in self.db.pending_sources()):
+            blocked = str(key) in self._manual or (self.db.pending_renames and str(path) in self.db.pending_sources())
+            if download is not None:
+                blocked = blocked or Path(path).suffix.lower() in {".zip", ".rar", ".7z"}
+                self.db.record_download(str(key), str(path), download, link=not blocked)
+            if blocked:
                 return
-            self.db.set_track_state(key, GOT, str(path))
-            self.db.accept_file(str(key))
+            if download is None:
+                self.db.set_track_state(key, GOT, str(path))
+                self.db.accept_file(str(key))
             self._remember(key, GOT)
             self._files[str(key)] = str(path)
 
@@ -310,6 +315,8 @@ class TrackState:
                     continue
                 if path or stale:
                     paths[key] = path
+                if path and confident and self._files.get(key) == path and self._statuses.get(key) == GOT:
+                    continue
                 if path and confident:
                     updates.append((key, GOT, path))
                 elif stale and key in self._files:

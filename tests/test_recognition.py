@@ -88,14 +88,15 @@ def test_scan_reuses_metadata_and_fingerprint_and_recovers_moved_file(tmp_path, 
     old = None
     assert scan().match(SONG)
     assert scan().match(SONG)
-    assert probe.call_count == fp.call_count == 1
+    assert probe.call_count == 1
+    assert [call.kwargs.get("start", 0) for call in fp.call_args_list] == [0, 91, 180]
     old = str(path)
     path = path.rename(tmp_path / "Unknown.wav")
     assert scan().match(SONG) == (str(path), True)
     fp.return_value = {"raw": "////" * 250}
     path.write_bytes(b"different")
     assert not scan().match(SONG)
-    assert fp.call_count == 3
+    assert fp.call_count == 9
     db.close()
 
 

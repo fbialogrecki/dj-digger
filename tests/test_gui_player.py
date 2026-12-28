@@ -473,6 +473,11 @@ def test_the_browser_panel_mirrors_the_player_and_drives_it(backend, monkeypatch
         player._offset, worker.seeks = 70.0, worker.seeks + 1
         worker.loop.call_soon_threadsafe(worker.publish_browser)
         assert latest(6)['position'] == 70.0
+        worker.recording_seeds = {'synthetic.wav': 'recording-id'}
+        worker.loop.call_soon_threadsafe(worker.publish_now_playing)
+        assert latest(7)['seed'] == module.cover_hash('recording-id')
+        assert worker.now_playing['key'] == track.key
+        assert worker.now_playing['vinylSeed'] == 'recording-id'
         player.playing = False
         for op in ('prev', 'toggle', 'next', 'stop'):
             run(worker.action_remote({'op': op}))

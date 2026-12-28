@@ -14,7 +14,7 @@ def test_published_file_survives_database_failure_without_second_transfer(tmp_pa
             target.write_bytes(b'audio')
             return target
     class State:
-        def set_local_file(self, *args):
+        def set_local_file(self, *args, download):
             raise OSError('locked')
     class Track:
         key = 'one'
@@ -117,7 +117,7 @@ def test_browser_batch_records_other_files_after_one_database_failure(tmp_path, 
     recorded = []
 
     class State:
-        def set_local_file(self, key, path):
+        def set_local_file(self, key, path, *, download):
             if key == "one":
                 raise OSError("database busy")
             recorded.append((key, path))

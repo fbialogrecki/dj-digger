@@ -126,8 +126,8 @@ def test_legacy_cache_migration_preserves_library_and_backup(legacy_cache_databa
     assert db.load_crate('playlist') == {'source': 'playlist', 'title': 'Saved', 'tracks': []}
     db.upsert_local_files([('C:/Music/two.mp3', 2.0, 'two')])
     db.close()
-    assert writer.execute('PRAGMA user_version').fetchone()[0] == 8
-    assert signature(writer) == expected_signature(8)
+    assert writer.execute('PRAGMA user_version').fetchone()[0] == 9
+    assert signature(writer) == expected_signature(9)
     copies = list((path.parent / 'backups').glob('*.db'))
     assert len(copies) == 1
     with closing(sqlite3.connect(copies[0])) as saved:
@@ -184,7 +184,7 @@ def test_a_migration_that_breaks_a_reference_is_undone(tmp_path):
     path = tmp_path / 'library.db'
     Database(path).close()
     with closing(sqlite3.connect(path)) as conn:
-        for table in ('csv_skip_recovery', 'store_decisions'):
+        for table in ('download_history', 'recording_links', 'recording_copies', 'csv_skip_recovery', 'store_decisions'):
             conn.execute(f'DROP TABLE {table}')
         conn.execute("INSERT INTO manual_files VALUES ('no such track')")
         conn.execute('PRAGMA user_version=6')
@@ -199,10 +199,10 @@ def test_a_library_from_a_newer_version_is_left_alone(tmp_path):
     path = tmp_path / 'library.db'
     Database(path).close()
     with closing(sqlite3.connect(path)) as conn:
-        conn.execute('PRAGMA user_version=9')  # the same tables, so only the number tells
-        with pytest.raises(UnsupportedSchema, match='version 9'):
+        conn.execute('PRAGMA user_version=10')  # the same tables, so only the number tells
+        with pytest.raises(UnsupportedSchema, match='version 10'):
             Database(path)
-        assert conn.execute('PRAGMA user_version').fetchone() == (9,)
+        assert conn.execute('PRAGMA user_version').fetchone() == (10,)
 
 
 def test_legacy_cache_with_unknown_constraint_is_rejected(legacy_cache_database):
@@ -388,7 +388,8 @@ def test_imported_playlist_retains_ordered_local_additions_across_refresh(tmp_pa
     db.close()
 
 
-@pytest.mark.parametrize(("version", "failing"), [(5, "RECOVERY_DDL"), (6, "STORE_DDL"), (7, "RECOVERY_DDL")])
+@pytest.mark.parametrize(("version", "failing"), [(5, "RECOVERY_DDL"), (6, "STORE_DDL"), (7, "RECOVERY_DDL"),
+                                                  (8, "RECORDING_DDL")])
 def test_migration_with_wal_and_rollback(tmp_path, monkeypatch, version, failing):
     from dj_digger import schema
 
@@ -407,6 +408,9 @@ def test_migration_with_wal_and_rollback(tmp_path, monkeypatch, version, failing
             for sql in schema.STORE_DDL:
                 writer.execute(sql)
             writer.execute("INSERT INTO store_decisions VALUES('1','a','none','[]',0)")
+        if version >= 8:
+            for sql in schema.RECOVERY_DDL:
+                writer.execute(sql)
         writer.execute(f"PRAGMA user_version={version}")
         before = list(writer.iterdump())
         with monkeypatch.context() as patch:
@@ -416,7 +420,7 @@ def test_migration_with_wal_and_rollback(tmp_path, monkeypatch, version, failing
         assert list(writer.iterdump()) == before
         assert schema.recognize(writer)[0] == version
         with closing(schema.open_database(path)) as migrated:
-            assert schema.recognize(migrated)[0] == 8
+            assert schema.recognize(migrated)[0] == 9
             assert not migrated.execute("SELECT * FROM csv_skip_recovery").fetchall()
             assert migrated.execute("SELECT status FROM track_states").fetchone()[0] == "got"
             assert migrated.execute("SELECT COUNT(*) FROM playlist_skips").fetchone()[0] == (version >= 6)

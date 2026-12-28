@@ -53,12 +53,22 @@ STORE_DDL = (
 RECOVERY_DDL = (
     "CREATE TABLE csv_skip_recovery (source TEXT PRIMARY KEY, digest BLOB NOT NULL)",
 )
+RECORDING_DDL = (
+    "CREATE TABLE recording_copies (media_id TEXT PRIMARY KEY REFERENCES media_files(id) ON DELETE CASCADE, "
+    "signature TEXT NOT NULL, recording_id TEXT NOT NULL, evidence TEXT NOT NULL)",
+    "CREATE INDEX recording_members ON recording_copies(recording_id)",
+    "CREATE TABLE recording_links (key TEXT PRIMARY KEY, recording_id TEXT NOT NULL, origin TEXT NOT NULL)",
+    "CREATE TABLE download_history (id INTEGER PRIMARY KEY, key TEXT, saved TEXT NOT NULL, source TEXT NOT NULL, "
+    "product TEXT, path TEXT NOT NULL, signature TEXT, size INTEGER, format TEXT NOT NULL, "
+    "media_id TEXT, recording_id TEXT)",
+    "CREATE INDEX downloaded_file ON download_history(recording_id,key)",
+)
 BACKUP_TIMEOUT = 30.0
 
 
 def steps() -> tuple:
     """What each schema version added, in order: steps()[0] creates version 1."""
-    return DDL, MEDIA_DDL, WAVEFORM_DDL, PLAYLIST_DDL, COPY_DDL, DECISION_DDL, STORE_DDL, RECOVERY_DDL
+    return DDL, MEDIA_DDL, WAVEFORM_DDL, PLAYLIST_DDL, COPY_DDL, DECISION_DDL, STORE_DDL, RECOVERY_DDL, RECORDING_DDL
 
 
 class UnsupportedSchema(RuntimeError):
@@ -88,7 +98,7 @@ def expected_signature(version=1, *, legacy_local_files=False) -> tuple:
 def recognize(conn: sqlite3.Connection) -> tuple:
     version = conn.execute('PRAGMA user_version').fetchone()[0]
     shape = signature(conn)
-    supported = version in range(9) and shape == expected_signature(max(1, version))
+    supported = 0 <= version <= len(steps()) and shape == expected_signature(max(1, version))
     if not supported and version in (0, 1):
         supported = shape == expected_signature(legacy_local_files=True)
     if not supported:
@@ -168,13 +178,13 @@ def open_database(path: Path) -> sqlite3.Connection:
             current = recognize(conn)
             if current != observed:
                 raise UnsupportedSchema('Library schema changed while opening it')
-            if current[0] < 8:
+            if current[0] < len(steps()):
                 with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro', uri=True)) as reader:
                     backup(reader, path)
                 if current[0] < 2 and current[1] == expected_signature(legacy_local_files=True):
                     for column in ('size', 'artist', 'title'):
                         conn.execute(f'ALTER TABLE local_files DROP COLUMN {column}')
-                for version in range(max(1, current[0]) + 1, 9):
+                for version in range(max(1, current[0]) + 1, len(steps()) + 1):
                     for statement in steps()[version - 1]:
                         conn.execute(statement)
                     if version == 6:
@@ -182,7 +192,7 @@ def open_database(path: Path) -> sqlite3.Connection:
                 if (conn.execute('PRAGMA integrity_check').fetchone()[0] != 'ok'
                         or conn.execute('PRAGMA foreign_key_check').fetchone()):
                     raise UnsupportedSchema('Migrated library failed integrity check')
-        conn.execute('PRAGMA user_version=8')
+        conn.execute(f'PRAGMA user_version={len(steps())}')
         conn.commit()
         conn.execute('PRAGMA journal_mode=WAL')
         conn.execute('PRAGMA foreign_keys=ON')

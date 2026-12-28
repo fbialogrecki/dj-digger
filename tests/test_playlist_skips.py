@@ -160,7 +160,7 @@ def test_direct_migration_with_wal_and_local_members(tmp_path, version):
             writer.execute("INSERT INTO local_playlist_soundcloud_items VALUES('B',1,'2','{}')")
         before = list(writer.iterdump())
         state = TrackState(path)
-        assert writer.execute("PRAGMA user_version").fetchone()[0] == 8
+        assert writer.execute("PRAGMA user_version").fetchone()[0] == 9
         assert state.get("1", "A") == state.get("1", "B") == SKIP
         assert state.get("1", "C") == NEW and state.get("orphan") == SKIP
         assert state.get("local:x") == SKIP and state.get("local:x", "A") == NEW

@@ -4,11 +4,11 @@ import json
 import re
 import unicodedata
 from collections import defaultdict
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import media, recordings
+from . import copies, media, recordings
 from .models import check_cancelled
 from .scanner import LocalMatch, LocalScanner, normalize_string
 from .store_match import _artists, _search_identity, search_credit
@@ -73,6 +73,8 @@ class Recording:
     codes: set
     products: set
     raw: str
+    group: str = ""
+    evidence: dict = field(default_factory=dict)
 
     @classmethod
     def read(cls, path, signature, data):
@@ -104,6 +106,8 @@ def _metadata(db, name, row, cancel, local):
         track = local.register(path, cancel=cancel)
         row = db.media(track.local_id)
     data = json.loads(row["metadata_json"]) if row and row["signature"] == current else {}
+    if data and not row["available"]:
+        db.register_media(name, current)
     if "duration" not in data:
         data = media.probe(path, cancel)
         if data["signature"] != current:
@@ -133,9 +137,15 @@ class RecordingIndex:
         self.products = defaultdict(set)
         self.by_path = {}
         self.previous = {}
+        self.groups = {}
+        self.links = {}
+        self.replaced = set()
+        self.by_identity = defaultdict(list)
 
     def add(self, item):
         self.by_path[item.path] = item
+        if identity := copies.file_identity(item.signature):
+            self.by_identity[identity].append(item)
         self.by_time[item.duration // 1000].append(item)
         self.by_stem[item.stem].append(item)
         for code in item.codes:
@@ -161,19 +171,24 @@ class RecordingIndex:
         exact = set(LocalScanner._exact_stems(track))
         preview = bool(_PREVIEW.search(track.title))
         prior = self.previous.get(track.key)
+        group = self.links.get(track.key)
+        moved = self.by_identity.get(copies.file_identity(prior.signature), ()) if prior else ()
         possible = {item.path: item for item in self.near(track.duration)}
         for stem in exact:
             possible.update((item.path, item) for item in self.by_stem.get(stem, ()))
         for code in codes:
             possible.update((item.path, item) for item in self.by_code.get(code, ()))
         if prior:
-            possible.update((item.path, item) for item in self.near(prior.duration))
+            possible.update((item.path, item) for item in moved)
+        if group:
+            possible.update((item.path, item) for item in self.groups.get(group, ()))
         for product in products:
             possible.update((item.path, item) for item in self.by_product.get(product, ()))
         if preview:
             possible.update((item.path, item) for item in self.by_title.get(wanted, ()))
 
         hits = []
+        verified = []
         for item in possible.values():
             if codes and item.codes and not codes.intersection(item.codes):
                 continue
@@ -183,9 +198,13 @@ class RecordingIndex:
             if versions - {mix} and not (not mix and versions == {"original"}):
                 continue
             identified = codes.intersection(item.codes) or products.intersection(item.products)
-            known = (prior and abs(prior.duration - item.duration) <= 250
-                     and recordings.same_audio(prior.raw, item.raw))
-            if known or (identified and (not track.duration or delta <= 2000 or preview and item.duration > track.duration)):
+            renamed = not group and len(moved) == 1 and item is moved[0] and item.path != prior.path
+            if (group and group == item.group) or renamed:
+                verified.append(item)
+                continue
+            if group or (track.key in self.replaced and prior and item.path == prior.path):
+                continue
+            if identified and (not track.duration or delta <= 2000 or preview and item.duration > track.duration):
                 hits.append(item)
                 continue
             if mix and mix != "original" and mix not in versions:
@@ -208,25 +227,48 @@ class RecordingIndex:
                                                           if len(name) >= 4) and delta <= 100)):
                     hits.append(item)
                     break
+        hits = verified or hits
         if not hits:
             return None
         first = hits[0]
-        if any(abs(other.duration - first.duration) > 250 or not recordings.same_audio(first.raw, other.raw)
-               for other in hits[1:]):
+        if any(not first.group or other.group != first.group for other in hits[1:]):
             return None
-        try:
-            if media.signature(Path(first.path)) == first.signature:
-                return LocalMatch(first.path, True)
-        except (OSError, media.MediaError):
-            pass
+        for item in hits:
+            try:
+                if media.signature(Path(item.path)) == item.signature:
+                    return LocalMatch(item.path, True)
+            except (OSError, media.MediaError):
+                pass
         return None
+
+
+def _downloads(db, index, prior):
+    matches = []
+    for event in db.pending_downloads():
+        key, path, signature = event["key"], event["path"], event["signature"]
+        if key and prior.get(key) == path and key not in index.previous:
+            index.previous[key] = Recording.read(path, signature, {})
+        current = index.by_path.get(path)
+        if current and current.signature == signature:
+            matches.append((path, signature, event["id"]))
+        elif not current:
+            moved = index.by_identity.get(copies.file_identity(signature), ())
+            if len(moved) == 1 and not Path(path).exists():
+                matches.append((moved[0].path, moved[0].signature, event["id"]))
+    if matches:
+        db.identify_downloads(matches)
 
 
 def build_index(db, paths, tracks, observations, cancel, progress=None, *, local=None):
     from .services.store_search import decisions
 
     index = RecordingIndex()
+    cached = db.recording_copies()
+    index.links = db.recording_links()
+    prior = {key: seen.path for key, seen in observations.items() if seen.path}
     rows = db.media_many(paths, by_path=True)
+    old = db.media_many((set(prior.values()) | cached.keys()) - rows.keys(), by_path=True)
+    old.update((name, rows[name]) for name in prior.values() if name in rows)
     for position, name in enumerate(paths, 1):
         check_cancelled(cancel)
         if progress:
@@ -237,13 +279,29 @@ def build_index(db, paths, tracks, observations, cancel, progress=None, *, local
             continue
         if item:
             index.add(item)
-    prior = {key: seen.path for key, seen in observations.items() if seen.path and seen.path not in index.by_path}
-    old = db.media_many(prior.values(), by_path=True)
+    historical = []
+    for name, row in old.items():
+        if name in cached and (name not in index.by_path or row["signature"] != index.by_path[name].signature):
+            previous = Recording.read(name, row["signature"], json.loads(row["metadata_json"]))
+            previous.group = cached[name]["recording_id"]
+            previous.evidence = json.loads(cached[name]["evidence"])
+            historical.append(previous)
+    index.groups = copies.identify(db, index, cached, historical, cancel, progress)
+    _downloads(db, index, prior)
     for key, name in prior.items():
-        if row := old.get(name):
+        if key not in index.previous and (row := old.get(name)):
             data = json.loads(row["metadata_json"])
-            if data.get("chromaprint", {}).get("raw"):
-                index.previous[key] = Recording.read(name, row["signature"], data)
+            index.previous[key] = Recording.read(name, row["signature"], data)
+        if previous := index.previous.get(key):
+            current = index.by_path.get(name)
+            if current and (previous.signature != current.signature or index.links.get(key, current.group) != current.group):
+                index.replaced.add(key)
+            elif not current:
+                try:
+                    if media.signature(Path(name)) != previous.signature:
+                        index.replaced.add(key)
+                except (OSError, media.MediaError):
+                    pass
     for (key, _), result in decisions(db, tracks).items():
         if result.status in ("certain", "manual") and result.candidates:
             if product := _product(result.candidates[0].url):
