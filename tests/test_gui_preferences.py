@@ -64,7 +64,7 @@ class Window(qt.Window):
         seen = len(self.presentation)
         self.press_ok()
         assert self.wait(lambda: len(self.presentation) > seen and not self.qml('dialog.visible')), self.questions[-1].get('error')
-        saved = json.loads(self.config.read_text())
+        saved = json.loads(self.config.read_bytes())
         assert {k: saved.get(k) for k in expected} == expected
 
     def escape(self):
@@ -288,8 +288,8 @@ def test_a_rejected_save_opens_the_field_in_its_category_with_focus_and_keeps_dr
     ui.tab_to('user_email')
     ui.type('not-an-email')
     ui.category('section_folders')
-    second = str(tmp_path / 'second-music-folder')
-    ui.qml(f'dialog.setLines("scan_directories", dialog.lines("scan_directories").concat(["{second}"]))')  # as Add folder… does
+    second = str(tmp_path / 'Muzyka – Łódź #2')
+    ui.qml(f'dialog.setLines("scan_directories", dialog.lines("scan_directories").concat([{json.dumps(second)}]))')
     assert ui.qml('dialog.visible') and ui.item('removeFolder-scan_directories-1').isVisible()
     ui.category('section_diagnostics')
     ui.key(Qt.Key_Return)  # from the list Enter goes into the panel
@@ -314,7 +314,7 @@ def test_a_rejected_save_opens_the_field_in_its_category_with_focus_and_keeps_dr
     ui.key(Qt.Key_A, Qt.ControlModifier)
     ui.type('dj@example.com')
     ui.save(user_email='dj@example.com')
-    assert second in json.loads(ui.config.read_text())['scan_directories']
+    assert second in json.loads(ui.config.read_bytes())['scan_directories']
 
 
 def test_a_rejected_list_value_is_replaced_by_choosing_the_option_on_show(ui):
@@ -339,7 +339,7 @@ def test_a_rejected_list_value_is_replaced_by_choosing_the_option_on_show(ui):
         assert message.mapToScene(QPointF(0, 0)).y() >= 0 and message.mapToItem(panel, 0, message.height()).y() <= 0
         ui.choose(first)  # the option already on show
     ui.save()
-    saved = json.loads(ui.config.read_text())
+    saved = json.loads(ui.config.read_bytes())
     assert [saved.get(name, '') for name, *_ in cases] == [first for *_, first in cases]
 
 

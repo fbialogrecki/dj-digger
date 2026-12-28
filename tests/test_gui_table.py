@@ -988,6 +988,12 @@ def test_skip_and_undo_measure_only_columns_affected_by_membership(app, tmp_path
             assert qml('measuredWidths[12]') == qml(f'{MEASURED}(12)')
 
 
+def automatic_title_width(ui, widths):
+    other = sum(max(w, minimum) for i, (w, minimum) in enumerate(zip(widths, columns(ui, 'minimumColumnWidths')))
+                if w and i != 2)
+    return max(min(widths[2], 240), ui.qml('table.width') - other)
+
+
 def test_fitting_a_moved_title_uses_the_widest_filtered_row_even_offscreen(app, tmp_path):
     with qt.desk(tmp_path, width=1800) as ui:
         bridge, qml = ui.bridge, ui.qml
@@ -1013,7 +1019,8 @@ def test_fitting_a_moved_title_uses_the_widest_filtered_row_even_offscreen(app, 
         assert qml('table.columnWidth(1)') == qml(f'{MEASURED}(2)')
         qml('resetColumnWidths()')
         ui.settle()
-        assert qml('table.columnWidth(1)') == 240
+        assert qml('measuredWidths[2]') == 240
+        assert qml('table.columnWidth(1)') == automatic_title_width(ui, columns(ui, 'measuredWidths'))
         assert qml('table.columnWidth(2)') == qml(f'{MEASURED}(1)')
 
 
@@ -1023,9 +1030,7 @@ def test_remembered_text_widths_stay_exact_through_fonts_languages_views_and_odd
         def exact(step):
             ui.settle()
             widths = json.loads(qml(f'JSON.stringify(allColumns.map(c => columnVisible(c) ? {MEASURED}(c) : 0))'))
-            other = sum(max(w, minimum) for i, (w, minimum) in enumerate(zip(widths, columns(ui, 'minimumColumnWidths')))
-                        if w and i != 2)
-            assert qml('table.columnWidth(2)') == max(min(widths[2], 240), qml('table.width') - other), step
+            assert qml('table.columnWidth(2)') == automatic_title_width(ui, widths), step
             assert all(i == 2 or w == widths[i] for i, w in enumerate(columns(ui, 'measuredWidths'))), step
 
         odd = ['__proto__', 'constructor', 'toString', 'hasOwnProperty', '#', '', 'W' * 40]

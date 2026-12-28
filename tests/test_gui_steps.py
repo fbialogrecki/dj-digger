@@ -108,15 +108,15 @@ def test_files_are_dragged_out_as_copies_and_never_dropped_back(ui, tmp_path, mo
     ui.bridge.receive('dragFiles', {'ticket': asked['ticket'], 'paths': []})
     ui.bridge.receive('dragFiles', {'ticket': asked['ticket'] - 1, 'paths': ['/m/old.wav']})
     assert ui.item('trackDrag').isVisible() and not dragged
-    path = str(tmp_path / 'ä #1.wav')
-    ui.bridge.receive('dragFiles', {'ticket': asked['ticket'], 'paths': [path]})
-    assert ui.wait(lambda: dragged) and dragged == [([path], (Qt.CopyAction,))]
+    path = tmp_path / 'ä #1.wav'
+    ui.bridge.receive('dragFiles', {'ticket': asked['ticket'], 'paths': [str(path)]})
+    assert ui.wait(lambda: dragged) and dragged == [([path.as_posix()], (Qt.CopyAction,))]
     assert not ui.item('trackDrag').isVisible() and ui.qml('table.gesture === null')
     QTest.mouseRelease(ui.window, Qt.LeftButton, pos=start)
     # Released before the answer: nothing starts afterwards.
     asked = drag()
     QTest.mouseRelease(ui.window, Qt.LeftButton, pos=start)
-    ui.bridge.receive('dragFiles', {'ticket': asked['ticket'], 'paths': [path]})
+    ui.bridge.receive('dragFiles', {'ticket': asked['ticket'], 'paths': [str(path)]})
     ui.settle()
     assert len(dragged) == 1
     # Back over this window, its import and folder zones take no notice.

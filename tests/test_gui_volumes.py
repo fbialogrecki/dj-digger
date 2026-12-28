@@ -481,7 +481,7 @@ def test_qml_local_folder_click_unfolds_when_child_scan_finishes(app, tmp_path, 
         wait(lambda: not visible(branch_name))
         ui.click(root)
         wait(lambda: visible(branch_name))
-        assert bridge.backend.calls[-1] == ('folder', {'path': branch.parent.as_posix(), 'offset': 0})
+        assert bridge.backend.calls[-1] == ('folder', {'path': str(music), 'offset': 0})
     finally:
         release.set()
         bridge._folders.stop()
