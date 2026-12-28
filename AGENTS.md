@@ -106,6 +106,14 @@ crate-digging headless CLI and Qt Quick desktop (`dj-digger-gui`).
 - Never broaden `allowlist.json`/`host_permissions`, or add remote code, external
   messaging, or generic cookie access to the extension, without an explicit user request.
 
+## Local Windows updates
+
+When asked to update the installed app on Windows x64, close the GUI first.
+From the repository root, run `.\scripts\update-install-windows.ps1` in PowerShell
+to fast-forward a clean branch to its upstream, build and install for the current
+user. Add `-SkipUpdate` to install the current checkout, including local commits
+and uncommitted edits, without pulling.
+
 ## Verification
 
 Minimum checks for a normal code change:
