@@ -65,6 +65,39 @@ class Window:
         shiboken6.delete(self.engine)
 
 
+def test_window_mode_and_normal_size_survive_restarts_and_minimizing(app, tmp_path, monkeypatch):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path))
+    path = tmp_path / 'dj-digger' / 'gui.json'
+    path.parent.mkdir()
+    path.write_text(json.dumps(dict(width=770, height=560)))
+    for mode in (Qt.WindowNoState, Qt.WindowMaximized, Qt.WindowFullScreen, Qt.WindowNoState):
+        ui = Window(path)
+        try:
+            assert ui.wait(lambda: ui.qml('settingsApplied'))
+            qt.settle(ui.window)
+            assert ui.window.windowState() == mode
+            if mode == Qt.WindowNoState:
+                assert (ui.window.width(), ui.window.height()) == (770, 560)
+                ui.window.showMaximized()
+                qt.settle(ui.window)
+                ui.window.showMinimized()
+                assert ui.wait(lambda: ui.window.windowState() == Qt.WindowMinimized)
+            elif mode == Qt.WindowMaximized:
+                assert ui.window.frameGeometry() == app.primaryScreen().availableGeometry()
+                QTest.keyClick(ui.window, Qt.Key_F11)
+                assert ui.wait(lambda: ui.window.windowState() == Qt.WindowFullScreen)
+            else:
+                QTest.keyClick(ui.window, Qt.Key_F11)
+                assert ui.wait(lambda: ui.window.windowState() == Qt.WindowMaximized)
+                ui.window.showNormal()
+                qt.settle(ui.window)
+        finally:
+            ui.close()
+
+
 def test_saved_layout_survives_repeated_restarts_hidden_sidebars_and_narrow_screens(app, tmp_path, monkeypatch):
     monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path))
     path = tmp_path / 'dj-digger' / 'gui.json'

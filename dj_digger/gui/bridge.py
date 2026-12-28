@@ -1868,6 +1868,16 @@ class Bridge(QObject):
         self._settings_shown = True
         return self._stored_settings.result() or {}
 
+    @Slot(QObject)
+    def fitWindow(self, window):
+        """Windows positions the default window before QML restores its size. Fit the frame on this monitor."""
+        area = window.screen().availableGeometry().marginsRemoved(window.frameMargins())
+        rect = window.geometry()
+        if not area.contains(rect):
+            rect.setSize(rect.size().boundedTo(area.size()))
+            rect.moveCenter(area.center())
+            window.setGeometry(rect)
+
     @Slot('QVariantMap')
     def saveSettings(self, values):
         # Only this fixed presentation shape is persisted. A file the window has not applied or could not read stays as it is.

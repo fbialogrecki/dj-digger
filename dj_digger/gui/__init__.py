@@ -32,7 +32,8 @@ def _columns(v):
 _SIZE = _number(0, 100_000)
 # Every key gui.json may hold and the check its stored value must pass. Other keys stay out of the window.
 PRESENTATION = dict(
-    width=_SIZE, height=_SIZE, sidebarWidth=_SIZE, sidebarSplit=_number(0, 1), sortColumn=_number(-1, 63),
+    width=_SIZE, height=_SIZE, maximized=_flag, fullScreen=_flag,
+    sidebarWidth=_SIZE, sidebarSplit=_number(0, 1), sortColumn=_number(-1, 63),
     language=_text, theme=_text, keyNotation=_text, colors=_text, previewStart=_text,
     sidebarVisible=_flag, sortReverse=_flag, compactRows=_flag, animations=_flag, vinyl=_flag,
     hiddenColumns=_columns, columnOrder=_columns,

@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-25 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.7.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5533<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5539<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -69,52 +69,52 @@ text is never promoted into the map.
 | 5.1 | ↳ Entry, orchestration, and models | 2370–2385 |
 | 5.2 | ↳ Network and external-system adapters | 2386–2425 |
 | 5.3 | ↳ Persistence, local media, and UI | 2426–2475 |
-| 6 | Runtime architecture and environments | 2476–2727 |
+| 6 | Runtime architecture and environments | 2476–2733 |
 | 6.1 | ↳ Runtime and dependencies | 2478–2506 |
-| 6.2 | ↳ Concurrency and lifecycle | 2507–2674 |
-| 6.3 | ↳ Local paths and environment variables | 2675–2727 |
-| 7 | Data model and persistence | 2728–2987 |
-| 7.1 | ↳ Domain objects and identity | 2730–2770 |
-| 7.2 | ↳ SQLite schema and invariants | 2771–2882 |
-| 7.3 | ↳ Crate persistence and deletion | 2883–2914 |
-| 7.4 | ↳ Configuration and credential stores | 2915–2987 |
-| 8 | Public interfaces and contracts | 2988–3167 |
-| 8.1 | ↳ CLI arguments and exit behavior | 2990–3055 |
-| 8.2 | ↳ JSON and CSV summary input | 3056–3152 |
-| 8.3 | ↳ URL-opening contract | 3153–3167 |
-| 9 | Authentication and authorization | 3168–3278 |
-| 9.1 | ↳ SoundCloud authentication | 3170–3226 |
-| 9.2 | ↳ Gate action consent | 3227–3257 |
-| 9.3 | ↳ YouTube desktop authorization | 3258–3278 |
-| 10 | External integrations | 3279–4527 |
-| 10.1 | ↳ SoundCloud API and media | 3281–3352 |
-| 10.2 | ↳ Link hubs and download gates | 3353–3606 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3376–3502 |
-| 10.2 · block | ↳ ↳ ToneDen | 3504–3568 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3570–3586 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3588–3606 |
-| 10.3 | ↳ Browsers and clipboard | 3607–4329 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4330–4480 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4481–4527 |
-| 11 | Security requirements and threat model | 4528–4848 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4530–4548 |
-| 11.2 | ↳ Secret and personal-data handling | 4549–4567 |
-| 11.3 | ↳ File and mutation safety | 4568–4613 |
-| 11.4 | ↳ Browser-extension trust boundary | 4614–4848 |
-| 12 | Privacy, lifecycle, and retention | 4849–5008 |
-| 12.1 | ↳ Data stored locally | 4851–4910 |
-| 12.2 | ↳ Data sent to third parties | 4911–4977 |
-| 12.3 | ↳ User-controlled deletion | 4978–5008 |
-| 13 | Failure behavior and current limitations | 5009–5214 |
-| 13.1 | ↳ Error isolation and reporting | 5011–5048 |
-| 13.2 | ↳ Confirmed limitations | 5049–5214 |
-| 14 | Verification, CI, and release | 5215–5481 |
-| 14.1 | ↳ Offline and live test suites | 5217–5311 |
-| 14.2 | ↳ Continuous integration and publishing | 5312–5464 |
-| 14.3 | ↳ Specification-map verification | 5465–5481 |
-| 15 | References | 5482–5533 |
-| 15.1 | ↳ Primary implementation evidence | 5484–5515 |
-| 15.2 | ↳ User and historical documentation | 5516–5533 |
+| 6.2 | ↳ Concurrency and lifecycle | 2507–2680 |
+| 6.3 | ↳ Local paths and environment variables | 2681–2733 |
+| 7 | Data model and persistence | 2734–2993 |
+| 7.1 | ↳ Domain objects and identity | 2736–2776 |
+| 7.2 | ↳ SQLite schema and invariants | 2777–2888 |
+| 7.3 | ↳ Crate persistence and deletion | 2889–2920 |
+| 7.4 | ↳ Configuration and credential stores | 2921–2993 |
+| 8 | Public interfaces and contracts | 2994–3173 |
+| 8.1 | ↳ CLI arguments and exit behavior | 2996–3061 |
+| 8.2 | ↳ JSON and CSV summary input | 3062–3158 |
+| 8.3 | ↳ URL-opening contract | 3159–3173 |
+| 9 | Authentication and authorization | 3174–3284 |
+| 9.1 | ↳ SoundCloud authentication | 3176–3232 |
+| 9.2 | ↳ Gate action consent | 3233–3263 |
+| 9.3 | ↳ YouTube desktop authorization | 3264–3284 |
+| 10 | External integrations | 3285–4533 |
+| 10.1 | ↳ SoundCloud API and media | 3287–3358 |
+| 10.2 | ↳ Link hubs and download gates | 3359–3612 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3382–3508 |
+| 10.2 · block | ↳ ↳ ToneDen | 3510–3574 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3576–3592 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3594–3612 |
+| 10.3 | ↳ Browsers and clipboard | 3613–4335 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4336–4486 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4487–4533 |
+| 11 | Security requirements and threat model | 4534–4854 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4536–4554 |
+| 11.2 | ↳ Secret and personal-data handling | 4555–4573 |
+| 11.3 | ↳ File and mutation safety | 4574–4619 |
+| 11.4 | ↳ Browser-extension trust boundary | 4620–4854 |
+| 12 | Privacy, lifecycle, and retention | 4855–5014 |
+| 12.1 | ↳ Data stored locally | 4857–4916 |
+| 12.2 | ↳ Data sent to third parties | 4917–4983 |
+| 12.3 | ↳ User-controlled deletion | 4984–5014 |
+| 13 | Failure behavior and current limitations | 5015–5220 |
+| 13.1 | ↳ Error isolation and reporting | 5017–5054 |
+| 13.2 | ↳ Confirmed limitations | 5055–5220 |
+| 14 | Verification, CI, and release | 5221–5487 |
+| 14.1 | ↳ Offline and live test suites | 5223–5317 |
+| 14.2 | ↳ Continuous integration and publishing | 5318–5470 |
+| 14.3 | ↳ Specification-map verification | 5471–5487 |
+| 15 | References | 5488–5539 |
+| 15.1 | ↳ Primary implementation evidence | 5490–5521 |
+| 15.2 | ↳ User and historical documentation | 5522–5539 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -2557,6 +2557,12 @@ version output, finishes before lock acquisition. The desktop runtime-test entry
 OS lock for segment selection, ordinary writes and retention, even when sessions
 use different data directories. Open segments are protected from pruning until
 their writers close them or exit.
+
+The desktop restores the last visible window mode. `gui.json` keeps `maximized` and `fullScreen`
+separately from the normal window dimensions, so F11 returns to the previous mode even after
+a restart. Minimizing before quitting keeps the previous visible mode. Windows fits the normal
+window frame to the monitor's work area. For older settings without `maximized`, Windows treats
+a saved width or height at least as large as the screen as a maximized window.
 
 Desktop startup starts reading `gui.json` on a daemon thread before it imports Qt. The window
 takes the checked values from the bridge as it is created when the read has finished. A later

@@ -201,6 +201,13 @@ ApplicationWindow {
     property bool sidebarVisible: true
     // Where F11 returns to: windowed or maximized.
     property int windowedVisibility: Window.Windowed
+    property bool lastFullScreen: false
+    onVisibilityChanged: {
+        if (visibility === Window.Windowed || visibility === Window.Maximized)
+            windowedVisibility = visibility
+        if (visibility !== Window.Hidden && visibility !== Window.Minimized)
+            lastFullScreen = visibility === Window.FullScreen
+    }
     // Last opened playlists and folders, newest first; playlists gone from the sidebar drop out.
     property var recent: []
     readonly property var recentEntries: recent.map(r => ({kind: r.kind, target: r.target,
@@ -682,6 +689,14 @@ ApplicationWindow {
     property bool settingsApplied: false
     // The stored window size and the size this screen allowed, so a smaller screen does not shrink what is saved.
     property var storedSize: [0, 0, 0, 0]
+    // Let Qt finish changing the window state before remembering a resize.
+    onWidthChanged: Qt.callLater(rememberNormalSize)
+    onHeightChanged: Qt.callLater(rememberNormalSize)
+    function rememberNormalSize() {
+        if (visibility !== Window.Windowed || !settingsApplied) return
+        let kept = (now, stored, fitted) => now === fitted && stored > now ? stored : now
+        storedSize = [kept(width, storedSize[0], storedSize[2]), kept(height, storedSize[1], storedSize[3]), width, height]
+    }
     Connections {
         target: desktop
         function onSettingsLoaded() { if (!root.settingsApplied && !root.shuttingDown) root.applySettings() }
@@ -694,9 +709,19 @@ ApplicationWindow {
         let stored = desktop.settings()
         settingsApplied = !!stored
         let s = stored || {}
-        width = Math.min(Screen.width, Math.max(760, Number(s.width) || 1200))
-        height = Math.min(Screen.height, Math.max(520, Number(s.height) || 800))
-        storedSize = [Number(s.width) || 0, Number(s.height) || 0, width, height]
+        // Earlier builds saved the maximized client size as a normal window, sometimes from a larger display.
+        let windows = Qt.platform.pluginName === "windows"
+        let legacyMax = windows && s.maximized === undefined
+                        && (s.width >= Screen.width || s.height >= Screen.height)
+        let w = legacyMax ? 1200 : Number(s.width) || 1200
+        let h = legacyMax ? 800 : Number(s.height) || 800
+        width = Math.min(Screen.width, Math.max(760, w))
+        height = Math.min(Screen.height, Math.max(520, h))
+        if (windows) desktop.fitWindow(root)
+        storedSize = [w, h, width, height]
+        windowedVisibility = s.maximized || legacyMax ? Window.Maximized : Window.Windowed
+        if (s.fullScreen) visibility = Window.FullScreen
+        else if (windowedVisibility === Window.Maximized) visibility = Window.Maximized
         languageCode = ["en", "de", "es", "fr", "it", "pl", "ru"].indexOf(s.language) >= 0 ? s.language : systemLanguage
         themeChoice = ["system", "light", "dark", "contrast"].indexOf(s.theme) >= 0 ? s.theme : "system"
         // Lists arrive as Qt sequences, which Array.isArray rejects; copied, they restore at last.
@@ -745,10 +770,10 @@ ApplicationWindow {
                 if (width > 0) overrides[i] = width
             }
             // A hidden or squeezed sidebar keeps its chosen width. A window fitted to a smaller screen keeps the stored size.
-            let kept = (now, stored, fitted) => now === fitted && stored > now ? stored : now
+            rememberNormalSize()
             desktop.saveSettings({sidebarWidth: sidebar.SplitView.preferredWidth, sidebarSplit: sidebarSplit, sidebarVisible: sidebarVisible,
-                                  sidebarCollapsed: sidebarCollapsed, width: kept(width, storedSize[0], storedSize[2]),
-                                  height: kept(height, storedSize[1], storedSize[3]), language: languageCode,
+                                  sidebarCollapsed: sidebarCollapsed, width: storedSize[0], height: storedSize[1],
+                                  maximized: windowedVisibility === Window.Maximized, fullScreen: lastFullScreen, language: languageCode,
                                   theme: themeChoice, columnWidthOverrides: overrides, hiddenColumns: hiddenColumns, columnOrder: columnOrder,
                                   keyNotation: keyNotation, animations: animations, colors: colorPair, recent: recent,
                                   sortColumn: desktop.model.sortColumn, sortReverse: desktop.model.sortReverse, compactRows: compactRows,
@@ -1025,7 +1050,7 @@ ApplicationWindow {
             // Checked follows the state; a trigger sets the state from the new check, never toggles it again.
             Action { id: sidebarAction; text: qsTr("Show sidebar"); shortcut: "Ctrl+B"; checkable: true; checked: root.sidebarVisible; onTriggered: root.sidebarVisible = checked }
             Action { text: qsTr("Full screen"); shortcut: "F11"; checkable: true; checked: root.visibility === Window.FullScreen
-                     onTriggered: if (checked) { root.windowedVisibility = root.visibility; root.visibility = Window.FullScreen } else root.visibility = root.windowedVisibility }
+                     onTriggered: root.visibility = checked ? Window.FullScreen : root.windowedVisibility }
             AppMenu {
                 id: viewColumnMenu
                 title: qsTr("Columns")
