@@ -40,7 +40,17 @@ def test_foreground_restores_latest_scan_and_hidden_scan_cannot_displace_it(back
     assert worker.progress_timer is None
 
 
-def test_fast_scan_flushes_actual_files_without_a_total(backend, tmp_path):
+def test_fast_scan_counts_files_then_inspects_them_even_without_a_playlist(backend, tmp_path, monkeypatch):
+    from dj_digger.services.operations import OperationHandle
+
+    counts = []
+    report_files = OperationHandle.files
+
+    def files(handle, done, total=None):
+        counts.append((done, total))
+        report_files(handle, done, total)
+
+    monkeypatch.setattr(OperationHandle, 'files', files)
     worker, events = backend
     folder = tmp_path / 'library'
     folder.mkdir()
@@ -48,13 +58,15 @@ def test_fast_scan_flushes_actual_files_without_a_total(backend, tmp_path):
         (folder / name).write_bytes(b'fixture')
     worker.services.config.scan_directories = [str(folder)]
     for _ in range(2):  # A second walk sees the cached files too.
+        counts.clear()
         worker.submit('scan')
         frames = []
         while not frames or frames[-1]['state'] != 'idle':
             frames.append(wait_event(events, 'operationProgress'))
         final = frames[-2]
         assert final['state'] == 'finished' and not final['cancelled']
-        assert final['done'] == 2 and final['total'] == 0 and final['unit'] == 'files'
+        assert (2, None) in counts  # The walk cannot know its total in advance.
+        assert final['done'] == 2 and final['total'] == 2 and final['unit'] == 'files'
         assert final['id'] == frames[0]['id']
 
 
