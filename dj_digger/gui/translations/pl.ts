@@ -1400,14 +1400,6 @@
       <translation>zaznaczony</translation>
     </message>
     <message>
-      <source>Check found files (%1)…</source>
-      <translation>Sprawdź znalezione pliki (%1)…</translation>
-    </message>
-    <message>
-      <source>Files that may be your tracks: the name or the version differs</source>
-      <translation>Pliki, które mogą być Twoimi utworami: różni się nazwa lub wersja</translation>
-    </message>
-    <message>
       <source>Undo</source>
       <translation>Cofnij</translation>
     </message>
@@ -4315,36 +4307,12 @@
       <translation>Część tych utworów zmieniła się od tamtej pory, więc zostaje bez zmian</translation>
     </message>
     <message>
-      <source>Linked your files: {0}. Files to check: {1}.</source>
-      <translation>Powiązano Twoje pliki: {0}. Pliki do sprawdzenia: {1}.</translation>
-    </message>
-    <message>
       <source>Linked your files: {0}</source>
       <translation>Powiązano Twoje pliki: {0}</translation>
     </message>
     <message>
       <source>No new files found</source>
       <translation>Nie znaleziono nowych plików</translation>
-    </message>
-    <message>
-      <source>No files to check</source>
-      <translation>Brak plików do sprawdzenia</translation>
-    </message>
-    <message>
-      <source>Are these your files?</source>
-      <translation>Czy to Twoje pliki?</translation>
-    </message>
-    <message>
-      <source>These files look like your tracks, but the name or the version differs. Tick the ones that match. DJ Digger does not move or change them.</source>
-      <translation>Te pliki wyglądają jak Twoje utwory, ale różnią się nazwą lub wersją. Zaznacz te, które pasują. DJ Digger ich nie przenosi ani nie zmienia.</translation>
-    </message>
-    <message>
-      <source>Files to check</source>
-      <translation>Pliki do sprawdzenia</translation>
-    </message>
-    <message>
-      <source>Link ticked files</source>
-      <translation>Powiąż zaznaczone</translation>
     </message>
     <message>
       <source>Accepted. Imports waiting: {0}. They start one by one and are lost if you close DJ Digger.</source>

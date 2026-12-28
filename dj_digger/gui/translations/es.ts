@@ -1389,14 +1389,6 @@
       <translation>seleccionado</translation>
     </message>
     <message>
-      <source>Check found files (%1)…</source>
-      <translation>Revisar archivos encontrados (%1)…</translation>
-    </message>
-    <message>
-      <source>Files that may be your tracks: the name or the version differs</source>
-      <translation>Archivos que pueden ser tus pistas: el nombre o la versión no coincide</translation>
-    </message>
-    <message>
       <source>Undo</source>
       <translation>Deshacer</translation>
     </message>
@@ -4303,36 +4295,12 @@
       <translation>Algunas de estas pistas han vuelto a cambiar desde entonces y se quedan como están</translation>
     </message>
     <message>
-      <source>Linked your files: {0}. Files to check: {1}.</source>
-      <translation>Archivos tuyos vinculados: {0}. Archivos por revisar: {1}.</translation>
-    </message>
-    <message>
       <source>Linked your files: {0}</source>
       <translation>Archivos tuyos vinculados: {0}</translation>
     </message>
     <message>
       <source>No new files found</source>
       <translation>No se han encontrado archivos nuevos</translation>
-    </message>
-    <message>
-      <source>No files to check</source>
-      <translation>No hay archivos por revisar</translation>
-    </message>
-    <message>
-      <source>Are these your files?</source>
-      <translation>¿Son estos tus archivos?</translation>
-    </message>
-    <message>
-      <source>These files look like your tracks, but the name or the version differs. Tick the ones that match. DJ Digger does not move or change them.</source>
-      <translation>Estos archivos se parecen a tus pistas, pero el nombre o la versión no coincide. Marca los que correspondan. DJ Digger no los mueve ni los cambia.</translation>
-    </message>
-    <message>
-      <source>Files to check</source>
-      <translation>Archivos por revisar</translation>
-    </message>
-    <message>
-      <source>Link ticked files</source>
-      <translation>Vincular los marcados</translation>
     </message>
     <message>
       <source>Accepted. Imports waiting: {0}. They start one by one and are lost if you close DJ Digger.</source>

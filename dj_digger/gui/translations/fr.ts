@@ -1389,14 +1389,6 @@
       <translation>sélectionné</translation>
     </message>
     <message>
-      <source>Check found files (%1)…</source>
-      <translation>Vérifier les fichiers trouvés (%1)…</translation>
-    </message>
-    <message>
-      <source>Files that may be your tracks: the name or the version differs</source>
-      <translation>Fichiers qui sont peut-être vos morceaux : le nom ou la version diffère</translation>
-    </message>
-    <message>
       <source>Undo</source>
       <translation>Annuler</translation>
     </message>
@@ -4303,36 +4295,12 @@
       <translation>Certains de ces morceaux ont encore changé depuis et restent tels quels</translation>
     </message>
     <message>
-      <source>Linked your files: {0}. Files to check: {1}.</source>
-      <translation>Fichiers liés : {0}. Fichiers à vérifier : {1}.</translation>
-    </message>
-    <message>
       <source>Linked your files: {0}</source>
       <translation>Fichiers liés : {0}</translation>
     </message>
     <message>
       <source>No new files found</source>
       <translation>Aucun nouveau fichier trouvé</translation>
-    </message>
-    <message>
-      <source>No files to check</source>
-      <translation>Aucun fichier à vérifier</translation>
-    </message>
-    <message>
-      <source>Are these your files?</source>
-      <translation>Est-ce que ce sont vos fichiers ?</translation>
-    </message>
-    <message>
-      <source>These files look like your tracks, but the name or the version differs. Tick the ones that match. DJ Digger does not move or change them.</source>
-      <translation>Ces fichiers ressemblent à vos morceaux, mais le nom ou la version diffère. Cochez ceux qui correspondent. DJ Digger ne les déplace pas et ne les modifie pas.</translation>
-    </message>
-    <message>
-      <source>Files to check</source>
-      <translation>Fichiers à vérifier</translation>
-    </message>
-    <message>
-      <source>Link ticked files</source>
-      <translation>Lier les fichiers cochés</translation>
     </message>
     <message>
       <source>Accepted. Imports waiting: {0}. They start one by one and are lost if you close DJ Digger.</source>
