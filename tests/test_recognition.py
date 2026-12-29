@@ -160,7 +160,8 @@ def test_chromaprint_with_decoded_local_pcm(tmp_path):
 ])
 def test_local_flattened_titles(tmp_path, title, stem):
     index = RecordingIndex()
-    add(index, tmp_path / (stem + ".wav"), title=stem, artist="Label")
+    filename = "01.wav" if "|" in stem else f"{stem}.wav"  # Windows forbids | in filenames, not tags.
+    add(index, tmp_path / filename, title=stem, artist="Label")
     assert index.match(replace(SONG, title=title))
 
 
