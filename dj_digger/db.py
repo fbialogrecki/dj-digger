@@ -794,10 +794,10 @@ class Database:
             return [dict(row) for row in conn.execute("SELECT * FROM download_history ORDER BY id DESC")]
 
     @owned
-    def pending_downloads(self):
+    def audio_downloads(self):
         with self.connection() as conn:
-            return [dict(row) for row in conn.execute("""SELECT id,key,path,signature FROM download_history
-                WHERE recording_id IS NULL AND signature IS NOT NULL AND format NOT IN ('.zip','.rar','.7z')
+            return [dict(row) for row in conn.execute("""SELECT id,key,path,signature,recording_id FROM download_history
+                WHERE signature IS NOT NULL AND format NOT IN ('.zip','.rar','.7z')
                 ORDER BY id DESC""")]
 
     @owned
@@ -807,6 +807,34 @@ class Database:
                 SELECT m.id,c.recording_id FROM media_files m JOIN recording_copies c
                 ON m.id=c.media_id AND m.signature=c.signature WHERE m.path=? AND m.signature=?)
                 WHERE id=? AND recording_id IS NULL""", matches)
+
+    @owned
+    def completed_exports(self):
+        with self.connection() as conn:
+            return conn.execute("""
+                SELECT r.source, json_extract(i.value, '$.action') AS action, json_extract(i.value, '$.destination') AS target,
+                       json_extract(i.value, '$.signature') AS source_signature, json_extract(i.value, '$.sha256') AS source_hash,
+                       json_extract(r.result_json, '$.sha256') AS digest, p.id AS source_id, c.parent_id,
+                       c.signature AS child_signature
+                FROM media_operations o CROSS JOIN json_each(o.record_json, '$.plan.items') i
+                CROSS JOIN copy_results r ON r.operation=o.id AND r.source=json_extract(i.value, '$.source')
+                LEFT JOIN media_files p ON p.path=r.source
+                LEFT JOIN media_files c ON c.path=json_extract(i.value, '$.destination')
+                WHERE json_extract(o.record_json, '$.stage')='done' AND json_extract(o.record_json, '$.kind')='copy'
+                  AND json_extract(o.record_json, '$.plan.mode')='copy' AND json_extract(r.result_json, '$.status')='complete'
+                  AND json_extract(r.result_json, '$.source')=r.source""").fetchall()
+
+    @owned
+    def media_paths(self):
+        with self.connection() as conn:
+            return [path for path, in conn.execute("SELECT path FROM media_files")]
+
+    @owned
+    def local_waveforms(self, signatures):
+        with self.connection() as conn:
+            rows = _select_in(conn, "SELECT signature,samples_json FROM waveforms WHERE signature != '' AND signature",
+                              set(signatures))
+        return [(mark, json.loads(data)) for mark, data in rows]
 
     @owned
     def recording_copies(self):

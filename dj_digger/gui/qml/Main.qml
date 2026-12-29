@@ -202,7 +202,7 @@ ApplicationWindow {
     // Where F11 returns to: windowed or maximized.
     property int windowedVisibility: Window.Windowed
     property bool lastFullScreen: false
-    onVisibilityChanged: {
+    onVisibilityChanged: function(visibility) {
         if (visibility === Window.Windowed || visibility === Window.Maximized)
             windowedVisibility = visibility
         if (visibility !== Window.Hidden && visibility !== Window.Minimized)

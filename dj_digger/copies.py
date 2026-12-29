@@ -57,11 +57,16 @@ def _evidence(item, cancel):
 def same_recording(left, right):
     if abs(left.duration - right.duration) > 250 or (left.codes and right.codes and left.codes != right.codes):
         return False
-    versions = [{v for _, _, v in item.credits if v and v != "original"} for item in (left, right)]
+    # In a flattened remix name the remixer can be part of the parsed title.
+    hashes = [item.evidence.get("sha256") for item in (left, right)]
+    versions = [{base + v for _, base, v in item.credits if v and (v != "original" or any(hashes))}
+                for item in (left, right)]
+    if any(len(values) > 1 for values in versions):
+        return False
+    if any(hashes):
+        return hashes[0] == hashes[1] and (not all(versions) or versions[0] == versions[1])
     if versions[0] != versions[1]:
         return False
-    if left.evidence.get("sha256"):
-        return left.evidence["sha256"] == right.evidence.get("sha256")
     return (recordings.same_audio(left.raw, right.raw)
             and all(recordings.same_audio(left.evidence.get(k), right.evidence.get(k))
                     for k in ("middle", "end")))
@@ -72,8 +77,10 @@ def identify(db, index, cached, historical, cancel, progress):
     pending = []
     members = defaultdict(list)
     offline = defaultdict(list)
+    offline_members = defaultdict(list)
     for item in historical:
         offline[item.duration // 1000].append(item)
+        offline_members[item.group].append(item)
     for item in index.by_path.values():
         row = cached.get(item.path)
         if row and row["signature"] == item.signature:
@@ -103,9 +110,11 @@ def identify(db, index, cached, historical, cancel, progress):
                 second = item.duration // 1000
                 groups.update(other.group for n in range(second - 1, second + 2)
                               for other in offline[n] if same_recording(item, other))
-                if len(groups) == 1 and all(same_recording(item, other) for other in members[next(iter(groups))]):
-                    item.group = groups.pop()
-                elif not item.group:
+                if len(groups) == 1:
+                    group = groups.pop()
+                    if all(same_recording(item, other) for other in members[group] + offline_members[group]):
+                        item.group = group
+                if not item.group:
                     item.group = uuid4().hex
                 members[item.group].append(item)
                 saved.append((item.path, item.signature, item.group, item.evidence))

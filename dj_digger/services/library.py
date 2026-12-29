@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..crate_models import CrateHeader, CrateRecord
+from ..db import REFUSED_FILE
 from ..media import FORMATS, MediaError, probe, signature
 from ..models import GOT, check_cancelled
 from ..scanner import SCAN_BATCH, LocalScanner, confirmed_missing
@@ -126,12 +127,26 @@ class LibraryService:
         paths = {}
         pending = []
         recordings = getattr(scanner, "recordings", None)
+
+        def flush():
+            # A later candidate can take a full decode. Check earlier matches again before writing.
+            ready = []
+            for match in pending:
+                item = recordings.by_path.get(match.path) if recordings and match.confident else None
+                if item and not item.current():
+                    paths[match.key] = self.state.local_file(match.key)
+                else:
+                    ready.append(match)
+            check_cancelled(cancel)
+            paths.update(self.state.apply_file_matches(ready, previews=previews))
+            pending.clear()
+
         for index, track in enumerate(tracks):
             if progress:
                 progress(index, len(tracks))
             check_cancelled(cancel)
             observed = observations[track.key] if observations is not None else self.state.observe_file(track.key)
-            if observed.manual:
+            if observed.manual or (recordings and self.state.db.is_skipped(REFUSED_FILE, track.key)):
                 paths[track.key] = self.state.local_file(track.key)
                 continue
             remembered = observed.path or (track.local_path if track.local_id else None)
@@ -155,9 +170,8 @@ class LibraryService:
                 stale = stale or replaced or scanner.had_stale_match(track)
             pending.append(FileMatch(track.key, path, confident, stale, observed.revision))
             if len(pending) == SCAN_BATCH:
-                paths.update(self.state.apply_file_matches(pending, previews=previews))
-                pending.clear()
-        paths.update(self.state.apply_file_matches(pending, previews=previews))
+                flush()
+        flush()
         if recordings is not None:
             self.state.db.bind_recordings()
         if progress:

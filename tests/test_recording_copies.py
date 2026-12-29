@@ -188,3 +188,40 @@ def test_no_fingerprint_uses_identical_bytes_only(state, tmp_path, monkeypatch):
     b.write_bytes(b"new")
     scan(state, [a, b])
     assert not copies.available_copies(state.db)
+
+
+def test_flattened_remixers_never_merge_on_matching_fragments(state, tmp_path):
+    one, two = [tmp_path / f"DJ - Orbit {artist} Remix.wav" for artist in ("Alpha", "Beta")]
+    for path in (one, two):
+        path.write_bytes(b"song")
+    assert scan(state, [one, two], replace(TRACK, title="Orbit (Alpha Remix)")) == str(one)
+    assert not copies.available_copies(state.db)
+    one.unlink()
+    assert not scan(state, [two], replace(TRACK, title="Orbit (Alpha Remix)"))
+
+
+def test_confirmed_download_with_no_provider_mix_can_move(state, tmp_path):
+    original = tmp_path / "DJ - Orbit (Sky Remix).wav"
+    original.write_bytes(b"song")
+    DownloadService(state).record(TRACK.key, original)
+    moved = original.rename(tmp_path / "Orbit - New Folder (Sky Remix).wav")
+    assert scan(state, [moved]) == str(moved)
+    assert not scan(state, [moved], replace(TRACK, id=22))
+
+
+@pytest.mark.parametrize("filename,accepted", [("unknown.wav", True), ("DJ - Orbit (Cloud Remix).wav", False)])
+def test_download_digest_cannot_override_a_conflicting_mix(state, tmp_path, monkeypatch, filename, accepted):
+    monkeypatch.setattr(recordings, "fingerprint", lambda *args, **kwargs: {})
+    original = tmp_path / "DJ - Orbit (Sky Remix).wav"
+    original.write_bytes(b"song")
+    DownloadService(state).record(TRACK.key, original)
+    assert scan(state, [original]) == str(original)
+    original.unlink()
+    moved = tmp_path / filename
+    moved.write_bytes(b"song")
+    assert scan(state, [moved]) == (str(moved) if accepted else None)
+    if accepted:
+        moved.unlink()
+        conflicting = tmp_path / "DJ - Orbit (Cloud Remix).wav"
+        conflicting.write_bytes(b"song")
+        assert not scan(state, [conflicting])

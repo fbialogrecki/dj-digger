@@ -133,8 +133,8 @@ def test_the_analysis_worker_still_sends_its_own_classification(tmp_path):
     """A reason the worker recognises itself arrives unchanged in its JSON result."""
     pytest.importorskip('librosa')
     from dj_digger.analysis import analyze_spawned
-    source = tmp_path / 'track.ogg'
-    source.write_bytes(b'OggS')
+    source = tmp_path / 'track.mp4'
+    source.write_bytes(b'ftyp')
     with pytest.raises(MediaError) as caught:
         analyze_spawned(source)
     assert str(caught.value) == 'Unsupported local audio container'

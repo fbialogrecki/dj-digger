@@ -140,3 +140,35 @@ def test_chromaprint_with_decoded_local_pcm(tmp_path):
     copy = tmp_path / "renamed.flac"
     media.run([media.binary("ffmpeg"), "-nostdin", "-v", "error", *media.input_args(path), str(copy)])
     assert recordings.same_audio(result["raw"], recordings.fingerprint(copy)["raw"])
+
+
+@pytest.mark.parametrize("title,stem", [
+    ("Premiere: DJ - Lunar, Wind & Rain (Blue Remix)", "DJ - DJ - Lunar Wind Rain Blue Remix"),
+    ("DJ - Pulse (Blue x Sky Edit)", "Blue — DJ - Pulse Blue x Sky Edit FREE DL"),
+    ("DJ - Static (Blue Unofficial Remix)", "Blue - DJ - Static Blue Unofficial Remix FREE DOWNLOAD"),
+    ("DJ - Static (Blue Remix)", "DJ - Static - Blue Remix"),
+    ("DJ - Distant Light", "Label | DJ — Distant Light Master"),
+    ("DJ - ᴅɪꜱᴛᴀɴᴛ ʟɪɢʜᴛ", "DJ -- Distant Light"),
+    ("DJ - Beat (Edit)", "DJ - DJ - Beat EDIT"),
+    ("DJ - Beat (Radio Edit)", "DJ - Beat Radio Edit"),
+    ("DJ - Beat (Extended Mix)", "DJ - Beat Extended Mix"),
+    ("DJ - Beat (Original Mix)", "DJ - Beat Original Mix"),
+    ("DJ - Beat (Blue Bootleg)", "DJ - Beat Blue Bootleg"),
+    ("DJ - Beat (Blue Flip)", "DJ - Beat Blue Flip"),
+    ("DJ - Beat (Blue Mashup)", "DJ - Beat Blue Mashup"),
+    ("DJ - Beat Remix [Blue Rework]", "DJ - Beat Remix Blue Rework"),
+])
+def test_local_flattened_titles(tmp_path, title, stem):
+    index = RecordingIndex()
+    add(index, tmp_path / (stem + ".wav"), title=stem, artist="Label")
+    assert index.match(replace(SONG, title=title))
+
+
+@pytest.mark.parametrize("version,other", [
+    ("Original Mix", "Extended Mix"), ("Radio Edit", "Original Mix"), ("Blue Remix", "Green Remix"),
+    ("Blue Remix", "Remix"), ("Original Mix", "Blue Remix"), ("Blue Edit", "Blue Remix"),
+])
+def test_conflicting_flat_mix_in_tags_vetoes_even_exact_name(tmp_path, version, other):
+    index = RecordingIndex()
+    add(index, tmp_path / f"DJ - Orbit ({version}).wav", title="DJ - Orbit " + other)
+    assert not index.match(replace(SONG, title=f"DJ - Orbit ({version})"))

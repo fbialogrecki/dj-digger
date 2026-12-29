@@ -9,12 +9,24 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import copies, media, recordings
+from .db import REFUSED_FILE
 from .models import check_cancelled
+from .recovery import History
 from .scanner import LocalMatch, LocalScanner, normalize_string
-from .store_match import _artists, _search_identity, search_credit
+from .store_match import _artists, _search_identity, clean_title, search_credit
 from .store_urls import _direct_beatport_track_url, canonical_store_url
 
 _PREVIEW = re.compile(r"[\s_(-]+(?:low quality |short )?preview\)?\s*$", re.I)
+_BARE = re.compile(r"\s+(radio edit|remix|edit|rework|bootleg|mashup|flip|refix|vip)$", re.I)
+_SMALL = str.maketrans("ᴀʙᴄᴅᴇғɢʜɪᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ", "abcdefghijklmnoprstuvwyz")
+
+
+def _clean(text):
+    text = unicodedata.normalize("NFKC", text).translate(_SMALL).replace("_", " ")
+    text = re.sub(r"\s*\|+\s*|\s+[-–—−]+\s+", " - ", text)
+    text = re.sub(r"(?: -)+ (?=(?:original|extended|club|radio) (?:mix|edit|version)$)", " ", text, flags=re.I)
+    text = re.sub(r"(?: -)+ ", " - ", text)
+    return re.sub(r"\s+master$", "", clean_title(text), flags=re.I)
 
 
 def _fold(text):
@@ -39,7 +51,9 @@ def _same_artists(group, names, delta):
 
 
 def _title(text, version=""):
-    base, mix, conflict = _search_identity(text, version)
+    base, mix, conflict = _search_identity(_clean(text), version)
+    if not mix and (suffix := _BARE.search(base)):
+        base, mix = base[:suffix.start()], suffix[1]
     return _fold(base), _fold(mix), conflict
 
 
@@ -47,7 +61,16 @@ def _credit(track):
     text = _PREVIEW.sub("", track.title)
     text = re.sub(r"^\d+#\s*PREMIERE:\s*", "", text, flags=re.I)
     text = re.sub(r"\s*[—–-]\s*\[[\w-]*#\d+\]\s*(?:\(FREE DL\))?$", "", text, flags=re.I)
+    text = _clean(text)
     artist, title = search_credit(replace(track, title=text))
+    if track.provider == "soundcloud" and " - " in title:
+        prefix, rest = title.split(" - ", 1)
+        if title == text and (_BARE.search(rest) or " - " in rest):
+            artist, title = prefix, rest
+        if " - " in title and (_fold(artist) == _fold(track.artist) or title.startswith(artist + " - ")):
+            prefix, rest = title.split(" - ", 1)
+            if not _BARE.search(rest) or _fold(prefix) == _fold(artist):
+                artist, title = prefix, rest
     title = re.sub(r"^\d{1,2}\s+-\s+", "", title)
     if " - " in title and title == text and not track.version and re.search(r"\bcut \d+$", title, re.I):
         artist, title = title.split(" - ", 1)
@@ -75,6 +98,7 @@ class Recording:
     raw: str
     group: str = ""
     evidence: dict = field(default_factory=dict)
+    alternatives: dict = field(default_factory=dict)
 
     @classmethod
     def read(cls, path, signature, data):
@@ -85,17 +109,40 @@ class Recording:
         products = {_product(tags.get(k, "")) for k in ("url", "website", "comment", "purl")} - {""}
         if match := re.match(r"^(\d{6,10})[_ -]", stem):
             products.add("beatport:" + match[1])
-        artists, sep, title = re.sub(r"^\d{1,10}[_ -]+", "", stem).partition(" - ")
-        if sep and title.startswith(artists + " - "):
-            title = title[len(artists) + 3:]
-        credits = []
-        for artist, name in [(artists if sep else "", title if sep else stem),
+        credits, alternatives = [], {}
+        for artist, name in [("", re.sub(r"^\d{1,10}[_ -]+", "", stem)),
                              (tags.get("artist", ""), tags.get("title", ""))]:
-            if name:
-                base, mix, _ = _title(name)
-                credits.append((_artists_of(artist), base, mix))
+            if not name:
+                continue
+            text = _clean(name)
+            parts = text.split(" - ")
+            if len(parts) > 1:
+                # A label, uploader or duplicated artist can precede the actual credit.
+                # Keep "Title - Alex Remix" together when it is a separate qualifier.
+                artist, text = parts[-2:]
+                if len(parts) > 2 and _BARE.search(text):
+                    alternatives[len(credits)] = (_artists_of(parts[-3]), _fold(artist), _fold(text))
+            base, mix, _ = _title(text)
+            credits.append((_artists_of(artist), base, mix))
         return cls(path, signature, round(data.get("duration", 0) * 1000), normalize_string(stem),
-                   credits, codes, products, fp.get("raw", ""))
+                   credits, codes, products, fp.get("raw", ""), alternatives=alternatives)
+
+    def current(self):
+        try:
+            return media.signature(Path(self.path)) == self.signature
+        except (OSError, media.MediaError):
+            return False
+
+    def interpreted(self, wanted, mix):
+        for i, (names, base, version) in enumerate(self.credits):
+            # A flattened credit has no reliable title/remixer boundary. Require the entire phrase.
+            alt = self.alternatives.get(i)
+            if alt and alt[1:] == (wanted, mix):
+                names, base, version = alt
+            elif (version and mix and base + version == wanted + mix
+                    and (mix.endswith(version) or version.endswith(mix))):
+                base, version = wanted, mix
+            yield names, base, version
 
 
 def _metadata(db, name, row, cancel, local):
@@ -108,7 +155,8 @@ def _metadata(db, name, row, cancel, local):
     data = json.loads(row["metadata_json"]) if row and row["signature"] == current else {}
     if data and not row["available"]:
         db.register_media(name, current)
-    if "duration" not in data:
+    inspected = "duration" in data
+    if not inspected:
         data = media.probe(path, cancel)
         if data["signature"] != current:
             return None
@@ -118,8 +166,9 @@ def _metadata(db, name, row, cancel, local):
     try:
         data["chromaprint"] = recordings.fingerprint(path, cancel) if data["duration"] >= 20 else {}
     except (media.MediaError, OSError, ValueError):
-        # Missing optional tool or bad audio: metadata still works, retry on a later pass.
-        pass
+        # Retry an unavailable tool on the next scan, without rewriting unchanged metadata.
+        if inspected:
+            return Recording.read(name, current, data) if current == media.signature(path) else None
     if current != media.signature(path):
         return None
     if not db.update_media_metadata(row["id"], current, data):
@@ -141,9 +190,13 @@ class RecordingIndex:
         self.links = {}
         self.replaced = set()
         self.by_identity = defaultdict(list)
+        self.by_size = defaultdict(list)
+        self.aliases = {}
+        self.history = None
 
     def add(self, item):
         self.by_path[item.path] = item
+        self.by_size[json.loads(item.signature)[2]].append(item)
         if identity := copies.file_identity(item.signature):
             self.by_identity[identity].append(item)
         self.by_time[item.duration // 1000].append(item)
@@ -162,48 +215,71 @@ class RecordingIndex:
     def match(self, track):
         artist, title = _credit(track)
         wanted, mix, conflict = _title(title, track.version)
-        if conflict or not wanted:
+        if conflict:
             return None
         authors = [_artists_of(a) for a in (artist, track.release_artist or "") if a]
         codes = {recordings.isrc(track.isrc)} - {""}
+
+        prior = self.previous.get(track.key)
+
+        def compatible(item, *, verified=False):
+            if codes and item.codes and not codes.intersection(item.codes):
+                return False
+            versions = set()
+            for _, base, version in item.interpreted(wanted, mix):
+                if version:
+                    if wanted and base.startswith(wanted) and base != wanted:
+                        return False
+                    versions.add(version)
+            # Missing provider details are not a conflict for a verified historical file.
+            if verified and not mix:
+                if prior:
+                    versions.update(v for _, _, v in prior.credits if v)
+                return len(versions) <= 1
+            return not versions - {mix or "original"}
+
+        def credited(item):
+            return compatible(item) and any(
+                base == wanted and (version or "original") == (mix or "original") and names in authors
+                for names, base, version in item.interpreted(wanted, mix))
+
+        if group := self.links.get(track.key):
+            return _unique([item for item in self.groups.get(group, ()) if compatible(item, verified=True)])
+        if not prior and (aliases := self.aliases.get(track.key)):
+            prior = self.history.unique(aliases)
+            if not prior or not all(credited(item) for item in aliases):
+                return None
+        if prior and self.history:
+            if not compatible(prior, verified=True):
+                return None
+            hits = self.history.recover(self, prior, credited)
+            return _unique([item for item in hits if compatible(item, verified=True)
+                            and not (prior.codes and item.codes and prior.codes != item.codes)])
+
+        if not wanted:
+            return None
         products = self.products[track.key] | ({_product(url) for url in
                    [track.purchase_url, *(u for u, _ in track.extra_links)] if url} - {""})
         exact = set(LocalScanner._exact_stems(track))
         preview = bool(_PREVIEW.search(track.title))
-        prior = self.previous.get(track.key)
-        group = self.links.get(track.key)
-        moved = self.by_identity.get(copies.file_identity(prior.signature), ()) if prior else ()
         possible = {item.path: item for item in self.near(track.duration)}
         for stem in exact:
             possible.update((item.path, item) for item in self.by_stem.get(stem, ()))
         for code in codes:
             possible.update((item.path, item) for item in self.by_code.get(code, ()))
-        if prior:
-            possible.update((item.path, item) for item in moved)
-        if group:
-            possible.update((item.path, item) for item in self.groups.get(group, ()))
         for product in products:
             possible.update((item.path, item) for item in self.by_product.get(product, ()))
         if preview:
             possible.update((item.path, item) for item in self.by_title.get(wanted, ()))
 
         hits = []
-        verified = []
         for item in possible.values():
-            if codes and item.codes and not codes.intersection(item.codes):
+            if not compatible(item):
                 continue
             delta = abs(item.duration - track.duration)
-            # A different named mix is a veto, even for an identical length.
-            versions = {v for _, _, v in item.credits if v}
-            if versions - {mix} and not (not mix and versions == {"original"}):
-                continue
+            credits = list(item.interpreted(wanted, mix))
+            versions = {v for _, _, v in credits if v}
             identified = codes.intersection(item.codes) or products.intersection(item.products)
-            renamed = not group and len(moved) == 1 and item is moved[0] and item.path != prior.path
-            if (group and group == item.group) or renamed:
-                verified.append(item)
-                continue
-            if group or (track.key in self.replaced and prior and item.path == prior.path):
-                continue
             if identified and (not track.duration or delta <= 2000 or preview and item.duration > track.duration):
                 hits.append(item)
                 continue
@@ -216,7 +292,7 @@ class RecordingIndex:
                 continue
             if delta > 250 and not (preview and item.duration > track.duration and mix and mix in versions):
                 continue
-            for names, base, version in item.credits:
+            for names, base, version in credits:
                 # Label captions can be appended in brackets to an otherwise complete title.
                 if base != wanted and not (delta <= 100 and not mix and len(base) >= 8
                                            and base == _fold(re.sub(r"\s*\[[^\]]+\]$", "", title))):
@@ -227,27 +303,36 @@ class RecordingIndex:
                                                           if len(name) >= 4) and delta <= 100)):
                     hits.append(item)
                     break
-        hits = verified or hits
-        if not hits:
-            return None
-        first = hits[0]
-        if any(not first.group or other.group != first.group for other in hits[1:]):
-            return None
-        for item in hits:
-            try:
-                if media.signature(Path(item.path)) == item.signature:
-                    return LocalMatch(item.path, True)
-            except (OSError, media.MediaError):
-                pass
+        return _unique(hits)
+
+
+def _unique(hits):
+    if not hits:
         return None
+    first = hits[0]
+    if any(not first.group or other.group != first.group for other in hits[1:]):
+        return None
+    for item in hits:
+        if item.current():
+            return LocalMatch(item.path, True)
+    return None
+
+
+def _basename(name):
+    path = Path(name)
+    return _fold(path.stem), path.suffix.casefold()
 
 
 def _downloads(db, index, prior):
     matches = []
-    for event in db.pending_downloads():
+    for event in db.audio_downloads():
         key, path, signature = event["key"], event["path"], event["signature"]
         if key and prior.get(key) == path and key not in index.previous:
             index.previous[key] = Recording.read(path, signature, {})
+            if event["recording_id"]:
+                index.links.setdefault(key, event["recording_id"])
+        if event["recording_id"]:
+            continue
         current = index.by_path.get(path)
         if current and current.signature == signature:
             matches.append((path, signature, event["id"]))
@@ -265,9 +350,18 @@ def build_index(db, paths, tracks, observations, cancel, progress=None, *, local
     index = RecordingIndex()
     cached = db.recording_copies()
     index.links = db.recording_links()
-    prior = {key: seen.path for key, seen in observations.items() if seen.path}
+    prior = {key: seen.path for key, seen in observations.items()
+             if seen.path and not db.is_skipped(REFUSED_FILE, key)}
     rows = db.media_many(paths, by_path=True)
-    old = db.media_many((set(prior.values()) | cached.keys()) - rows.keys(), by_path=True)
+    missing = {_basename(name) for key, name in prior.items() if name not in rows and key not in index.links}
+    aliases = defaultdict(list)
+    if missing:
+        for name in db.media_paths():
+            check_cancelled(cancel)
+            if name not in rows and (base := _basename(name)) in missing:
+                aliases[base].append(name)
+    names = {name for paths in aliases.values() for name in paths}
+    old = db.media_many((names | set(prior.values()) | cached.keys()) - rows.keys(), by_path=True)
     old.update((name, rows[name]) for name in prior.values() if name in rows)
     for position, name in enumerate(paths, 1):
         check_cancelled(cancel)
@@ -288,10 +382,21 @@ def build_index(db, paths, tracks, observations, cancel, progress=None, *, local
             historical.append(previous)
     index.groups = copies.identify(db, index, cached, historical, cancel, progress)
     _downloads(db, index, prior)
+
+    def previous_file(name):
+        row = old[name]
+        item = Recording.read(name, row["signature"], json.loads(row["metadata_json"]))
+        if name in cached:
+            item.group = cached[name]["recording_id"]
+        return item
+
     for key, name in prior.items():
-        if key not in index.previous and (row := old.get(name)):
-            data = json.loads(row["metadata_json"])
-            index.previous[key] = Recording.read(name, row["signature"], data)
+        check_cancelled(cancel)
+        download = index.previous.get(key)
+        if name in old and (not download or download.signature == old[name]["signature"]):
+            index.previous[key] = previous_file(name)
+        elif not download and (others := aliases.get(_basename(name))):
+            index.aliases[key] = [previous_file(path) for path in others if path in old]
         if previous := index.previous.get(key):
             current = index.by_path.get(name)
             if current and (previous.signature != current.signature or index.links.get(key, current.group) != current.group):
@@ -302,6 +407,11 @@ def build_index(db, paths, tracks, observations, cancel, progress=None, *, local
                         index.replaced.add(key)
                 except (OSError, media.MediaError):
                     pass
+    recover = [item for key, item in index.previous.items()
+               if key not in index.links and (item.path not in index.by_path or key in index.replaced)]
+    recover.extend(item for items in index.aliases.values() for item in items)
+    if recover:
+        index.history = History(db, old | rows, recover, cancel)
     for (key, _), result in decisions(db, tracks).items():
         if result.status in ("certain", "manual") and result.candidates:
             if product := _product(result.candidates[0].url):
