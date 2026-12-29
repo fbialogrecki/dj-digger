@@ -311,6 +311,8 @@ class LocalScanner:
         return None
 
     def had_stale_match(self, track: Track) -> bool:
+        if not self._stale_stems:
+            return False
         exact = normalize_string(f"{track.artist}{track.title}")
         title = normalize_string(track.title)
         return not self._stale_stems.isdisjoint([exact, *self._exact_stems(track)]) or (

@@ -123,6 +123,42 @@ def last(worker, kind):
     return next(value for event, value in reversed(worker.events) if event == kind)
 
 
+def test_linked_playback_and_prefetch_reuse_only_current_metadata(worker, tmp_path, monkeypatch):
+    from dj_digger import local_audio
+    from dj_digger.media import signature
+
+    path = tmp_path / 'linked.wav'
+    path.write_bytes(b'original')
+    track = Track('Tune', '', id=1, local_path=str(path))
+    db = worker.services.state.db
+    probes = []
+
+    def probe(file, cancel=None):
+        probes.append(file)
+        return {'signature': signature(file), 'duration': 2, 'artwork': []}
+
+    monkeypatch.setattr(local_audio, 'probe', probe)
+    monkeypatch.setattr(local_audio, 'LocalSource', lambda _: SimpleNamespace())
+    assert run(worker, worker.prepare_track(track)).stream.duration == 2
+    assert probes == [path]
+    mark = signature(path)
+    row = db.register_media(str(path), mark)
+    db.update_media_metadata(row['id'], mark, {'signature': mark, 'duration': 1, 'artwork': []})
+    assert run(worker, worker.prepare_track(track)).stream.duration == 1
+    pending = SimpleNamespace(track=track, generation=worker.play_generation)
+    prepared, _ = run(worker, worker.prefetch(pending))
+    assert prepared.stream.duration == 1 and probes == [path]
+
+    path.write_bytes(b'changed')
+    assert run(worker, worker.prepare_track(track)).stream.duration == 2
+    assert probes == [path, path]
+
+    row.update(signature=signature(path), metadata_json='{')
+    monkeypatch.setattr(db, 'media_many', lambda keys, by_path: {str(path): row})
+    assert run(worker, worker.prepare_track(track)).stream.duration == 2
+    assert probes == [path] * 3
+
+
 def test_provider_assignment_replacement_detach_and_reopen(worker, tmp_path):
     track = Track('Tune', '', provider='spotify', provider_track_id='x')
     record = CrateRecord('spotify:A', 'P', tracks=[track], provider='spotify')

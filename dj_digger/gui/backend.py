@@ -3134,7 +3134,19 @@ class Backend(ProviderImports, StoreSearch, AcquireJobs, FileMatches, ImportQueu
                             raise Cancelled()
                         return prepare_local(track, json.loads(record['metadata_json']))
                 return await self.io(prepare_file)
-            return await self.io(prepare_local, track)
+
+            def prepare_linked():
+                path = track.local_path
+                record = self.services.state.db.media_many([path], by_path=True).get(path)
+                cached = None
+                if record and record['available']:
+                    with suppress(ValueError, TypeError):
+                        data = json.loads(record['metadata_json'])
+                        if isinstance(data, dict) and data.get('signature') == record['signature']:
+                            cached = data
+                # prepare_local checks the current file signature under LEASE_LOCK.
+                return prepare_local(track, cached)
+            return await self.io(prepare_linked)
         if track.provider != "soundcloud" or not track.id:
             raise ValueError('No track id, so there is nothing to stream')
         client = self.services.client

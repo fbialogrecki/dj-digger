@@ -211,6 +211,12 @@ def test_a_decorated_track_in_a_nested_folder_is_found(tmp_path: Path) -> None:
     assert local.match_track(track) is None, "two decorated versions are ambiguous"
 
 
+def test_no_stale_files_skips_track_normalization(tmp_path: Path, monkeypatch) -> None:
+    local = scanner_over(tmp_path)
+    monkeypatch.setattr(scanner, "normalize_string", lambda text: pytest.fail("unexpected normalization"))
+    assert not local.had_stale_match(Track("Song", "", artist="Artist"))
+
+
 def test_a_deleted_file_is_removed_from_the_cache_and_never_matches(
     tmp_path: Path,
 ) -> None:
@@ -223,6 +229,7 @@ def test_a_deleted_file_is_removed_from_the_cache_and_never_matches(
     path.unlink()
 
     assert local.scan() == 0
+    assert local.had_stale_match(Track("Song", "", artist="Artist"))
     assert local.match_track(
         Track(title="Song", artist="Artist", permalink_url="http://sc/1")
     ) is None

@@ -64,6 +64,13 @@ def test_preview_needs_the_explicit_mix_and_credit(tmp_path):
     assert not index.match(replace(track, title="Other - Signal (Original Mix) Preview"))
 
 
+def test_missing_product_tags_skip_url_parsing(tmp_path, monkeypatch):
+    parser = Mock(side_effect=AssertionError("unexpected URL parsing"))
+    monkeypatch.setattr("dj_digger.recognition._direct_beatport_track_url", parser)
+    monkeypatch.setattr("dj_digger.recognition.canonical_store_url", parser)
+    assert not add(RecordingIndex(), tmp_path / "Orbit.wav", url="").products
+
+
 def test_only_track_links_can_identify_a_local_product(tmp_path):
     index = RecordingIndex()
     add(index, tmp_path / "12345678_unknown.wav")
@@ -160,7 +167,8 @@ def test_chromaprint_with_decoded_local_pcm(tmp_path):
 ])
 def test_local_flattened_titles(tmp_path, title, stem):
     index = RecordingIndex()
-    add(index, tmp_path / (stem + ".wav"), title=stem, artist="Label")
+    # Windows forbids | in filenames. NFKC folds its fullwidth form to the same separator.
+    add(index, tmp_path / (stem.replace("|", "｜") + ".wav"), title=stem, artist="Label")
     assert index.match(replace(SONG, title=title))
 
 

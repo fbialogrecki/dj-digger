@@ -78,6 +78,8 @@ def _credit(track):
 
 
 def _product(url):
+    if not url:
+        return ""
     if page := _direct_beatport_track_url(url):
         return "beatport:" + page.rsplit("/", 1)[-1]
     page = canonical_store_url(url, "bandcamp")

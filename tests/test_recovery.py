@@ -1,6 +1,7 @@
 """Recovery across an offline directory, an older media row and a live copy."""
 
 import json
+import os
 import shutil
 import threading
 from dataclasses import replace
@@ -89,12 +90,36 @@ def test_no_false_export_proof(library, tmp_path, action, status):
     old, row = historical(library, tmp_path)
     target = tmp_path / NAME
     shutil.copyfile(old, target)
+    # Avoid an independent match by size and mtime on fast filesystems.
+    os.utime(target, (old.stat().st_atime, old.stat().st_mtime + 10))
     exported(library.state.db, old, target, row, action, status)
     if action == "copy" and status == "complete":
         target.write_bytes(b"other")
         shutil.copystat(old, target)
     old.unlink()
     assert scan(library, [target]) == str(tmp_path / "incoming" / NAME)
+
+
+@pytest.mark.parametrize("contents,expected", [(b"audio", True), (b"other", False)])
+def test_analysis_hash_checks_only_otherwise_matching_copies(library, tmp_path, contents, expected):
+    old, row = historical(library, tmp_path)
+    analysis = {"signature": row["signature"], "sha256": media.digest(old)}
+    library.state.db.save_analysis(row["id"], row["signature"], "test", analysis)
+    target = tmp_path / NAME
+    target.write_bytes(contents)
+    shutil.copystat(old, target)
+    old.unlink()
+    assert (scan(library, [target]) == str(target)) is expected
+
+
+def test_stale_analysis_cannot_veto_a_copy(library, tmp_path):
+    old, row = historical(library, tmp_path)
+    analysis = {"signature": "older", "sha256": "0" * 64}
+    library.state.db.save_analysis(row["id"], row["signature"], "test", analysis)
+    target = tmp_path / NAME
+    shutil.copy2(old, target)
+    old.unlink()
+    assert scan(library, [target]) == str(target)
 
 
 def test_signature_duration_and_full_credit_recover_a_copy_not_a_namesake(library, tmp_path):
@@ -118,6 +143,8 @@ def test_exact_local_wave_with_changed_name_and_tags(library, tmp_path, monkeypa
                                                       legacy, local, expected):
     old, row = historical(library, tmp_path)
     db = library.state.db
+    db.save_analysis(row["id"], row["signature"], "test",
+                     {"signature": row["signature"], "sha256": media.digest(old)})
     db.save_waveform("local:" + row["id"], row["signature"] if local else "",
                      {"peaks": peaks, "bands": []} if legacy else peaks)
     old.unlink()

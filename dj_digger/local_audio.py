@@ -1,5 +1,6 @@
 """Local PCM playback that keeps what it decoded; subprocess and pipe work stays off the audio callback."""
 import array
+import math
 import threading
 from contextlib import closing
 from pathlib import Path
@@ -176,7 +177,8 @@ class LocalSource:
 
 
 def _metadata(path, cached, cancel=None):
-    if cached and cached.get('signature') == signature(path) and 'duration' in cached and 'artwork' in cached:
+    if (cached and type(cached.get('duration')) in (int, float) and 0 <= cached['duration'] < math.inf
+            and isinstance(cached.get('artwork'), list) and cached.get('signature') == signature(path)):
         return cached
     return probe(path, cancel)
 

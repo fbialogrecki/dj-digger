@@ -324,7 +324,8 @@ class TrackState:
                     if status == GOT:
                         status = NEW
                     updates.append((key, status, None))
-            self.db.set_track_states(updates)
+            if updates:
+                self.db.set_track_states(updates)
             for key, status, path in updates:
                 self._remember(key, status)
                 if path is None:

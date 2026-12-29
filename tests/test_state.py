@@ -1,7 +1,15 @@
 import pytest
 
 from dj_digger.models import GOT, NEW, SKIP
-from dj_digger.state import TrackState
+from dj_digger.state import FileMatch, TrackState
+
+
+def test_preview_only_batch_skips_write_but_keeps_preview(tmp_path, monkeypatch):
+    state = TrackState(tmp_path / "digger.db")
+    monkeypatch.setattr(state.db, "set_track_states", lambda _: pytest.fail("empty write"))
+    previews = {}
+    state.apply_file_matches([FileMatch("1", "maybe.wav", False, False, 0)], previews=previews)
+    assert previews == {"1": ("maybe.wav", 0)}
 
 
 def test_file_backed_got_remembers_its_path_and_manual_status_forgets_it(tmp_path):

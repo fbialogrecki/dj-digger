@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import sqlite3
 import threading
 import time
@@ -918,8 +919,13 @@ class Database:
     @owned
     def update_media_metadata(self, media_id, signature, metadata) -> bool:
         with self.connection(write=True) as conn:
-            return bool(conn.execute('UPDATE media_files SET metadata_json=? WHERE id=? AND signature=?',
-                                     (json.dumps(metadata), media_id, signature)).rowcount)
+            # A fresh probe lacks Chromaprint. Keep even a cached empty result unless explicitly replaced.
+            return bool(conn.execute("""
+                UPDATE media_files SET metadata_json = CASE
+                    WHEN json_type(metadata_json, '$.chromaprint') = 'object'
+                    THEN json_insert(?1, '$.chromaprint', json_extract(metadata_json, '$.chromaprint'))
+                    ELSE ?1 END
+                WHERE id=? AND signature=?""", (json.dumps(metadata), media_id, signature)).rowcount)
 
     @owned
     def media_values(self, media_id) -> dict:
@@ -1310,11 +1316,13 @@ class Database:
 
     @owned
     def mark_directory_missing(self, folder, seen, device):
-        prefix = folder.rstrip('/\\') + str(Path('/').anchor or '/')
-        # Paths are canonical absolute paths, supplied by the completed scan.
+        prefix = os.path.join(folder, '')
+        # Bound the indexed path range, then discard deeper descendants before fetching rows.
+        upper = prefix[:-1] + chr(ord(os.sep) + 1)
         with self.connection(write=True) as conn:
-            rows = conn.execute('SELECT id,path,signature FROM media_files WHERE path >= ? AND path < ?', (prefix, prefix + chr(0x10ffff))).fetchall()
-            missing = [(row['id'],) for row in rows if str(Path(row['path']).parent) == folder and row['path'] not in seen and json.loads(row['signature'])[0] == device]
+            rows = conn.execute("""SELECT id,path,signature FROM media_files WHERE path >= ? AND path < ?
+                AND instr(substr(path, ?), ?) = 0 AND available=1""", (prefix, upper, len(prefix) + 1, os.sep))
+            missing = [(row['id'],) for row in rows if row['path'] not in seen and json.loads(row['signature'])[0] == device]
             conn.executemany('UPDATE media_files SET available=0 WHERE id=?', missing)
 
     @owned

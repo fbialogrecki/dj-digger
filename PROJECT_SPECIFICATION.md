@@ -7,7 +7,7 @@
 | **Owner** | Filip Białogrecki |
 | **Last updated** | 2026-12-28 |
 | **Product version** | 1.8.2 (`pyproject.toml`); browser extension 1.7.0 (`dj_digger/webext/extension/manifest.json`) |
-| **Document lines** | <!-- SPEC TOTAL LINES -->5625<!-- END SPEC TOTAL LINES --> |
+| **Document lines** | <!-- SPEC TOTAL LINES -->5634<!-- END SPEC TOTAL LINES --> |
 | **Verified against** | `pyproject.toml`, `dj_digger/`, `dj_digger/webext/extension/manifest.json`, `scripts/`, `tests/`, `.github/workflows/`, `site/`, `firebase.json` |
 
 ## Purpose of this file
@@ -53,68 +53,68 @@ text is never promoted into the map.
 | 2 | Product purpose and execution modes | 161–224 |
 | 2.1 | ↳ Problem and product boundary | 163–189 |
 | 2.2 | ↳ Execution modes | 190–224 |
-| 3 | User-visible capabilities | 225–2378 |
+| 3 | User-visible capabilities | 225–2385 |
 | 3.1 | ↳ Track collection | 227–259 |
 | 3.2 | ↳ Link classification and exports | 260–288 |
 | 3.3 | ↳ Track statuses | 289–329 |
 | 3.4 | ↳ Audio preview | 330–600 |
-| 3.5 | ↳ Downloads and local-file matching | 601–919 |
-| 3.6 | ↳ Store purchase assistance | 920–1095 |
-| 3.7 | ↳ Local library, analysis and audio export | 1096–1448 |
-| 3.8 | ↳ Qt Quick desktop | 1449–2378 |
-| 4 | System context and data flow | 2379–2431 |
-| 4.1 | ↳ Context diagram | 2381–2408 |
-| 4.2 | ↳ Collection-to-library flow | 2409–2431 |
-| 5 | Repository layout and component ownership | 2432–2542 |
-| 5.1 | ↳ Entry, orchestration, and models | 2434–2449 |
-| 5.2 | ↳ Network and external-system adapters | 2450–2489 |
-| 5.3 | ↳ Persistence, local media, and UI | 2490–2542 |
-| 6 | Runtime architecture and environments | 2543–2802 |
-| 6.1 | ↳ Runtime and dependencies | 2545–2575 |
-| 6.2 | ↳ Concurrency and lifecycle | 2576–2749 |
-| 6.3 | ↳ Local paths and environment variables | 2750–2802 |
-| 7 | Data model and persistence | 2803–3075 |
-| 7.1 | ↳ Domain objects and identity | 2805–2845 |
-| 7.2 | ↳ SQLite schema and invariants | 2846–2970 |
-| 7.3 | ↳ Crate persistence and deletion | 2971–3002 |
-| 7.4 | ↳ Configuration and credential stores | 3003–3075 |
-| 8 | Public interfaces and contracts | 3076–3255 |
-| 8.1 | ↳ CLI arguments and exit behavior | 3078–3143 |
-| 8.2 | ↳ JSON and CSV summary input | 3144–3240 |
-| 8.3 | ↳ URL-opening contract | 3241–3255 |
-| 9 | Authentication and authorization | 3256–3366 |
-| 9.1 | ↳ SoundCloud authentication | 3258–3314 |
-| 9.2 | ↳ Gate action consent | 3315–3345 |
-| 9.3 | ↳ YouTube desktop authorization | 3346–3366 |
-| 10 | External integrations | 3367–4615 |
-| 10.1 | ↳ SoundCloud API and media | 3369–3440 |
-| 10.2 | ↳ Link hubs and download gates | 3441–3694 |
-| 10.2 · block | ↳ ↳ Hypeddit | 3464–3590 |
-| 10.2 · block | ↳ ↳ ToneDen | 3592–3656 |
-| 10.2 · block | ↳ ↳ Other resolvers | 3658–3674 |
-| 10.2 · block | ↳ ↳ Network-write boundary | 3676–3694 |
-| 10.3 | ↳ Browsers and clipboard | 3695–4417 |
-| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4418–4568 |
-| 10.5 | ↳ YouTube and YouTube Music playlist service | 4569–4615 |
-| 11 | Security requirements and threat model | 4616–4936 |
-| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4618–4636 |
-| 11.2 | ↳ Secret and personal-data handling | 4637–4655 |
-| 11.3 | ↳ File and mutation safety | 4656–4701 |
-| 11.4 | ↳ Browser-extension trust boundary | 4702–4936 |
-| 12 | Privacy, lifecycle, and retention | 4937–5100 |
-| 12.1 | ↳ Data stored locally | 4939–5000 |
-| 12.2 | ↳ Data sent to third parties | 5001–5069 |
-| 12.3 | ↳ User-controlled deletion | 5070–5100 |
-| 13 | Failure behavior and current limitations | 5101–5306 |
-| 13.1 | ↳ Error isolation and reporting | 5103–5140 |
-| 13.2 | ↳ Confirmed limitations | 5141–5306 |
-| 14 | Verification, CI, and release | 5307–5573 |
-| 14.1 | ↳ Offline and live test suites | 5309–5403 |
-| 14.2 | ↳ Continuous integration and publishing | 5404–5556 |
-| 14.3 | ↳ Specification-map verification | 5557–5573 |
-| 15 | References | 5574–5625 |
-| 15.1 | ↳ Primary implementation evidence | 5576–5607 |
-| 15.2 | ↳ User and historical documentation | 5608–5625 |
+| 3.5 | ↳ Downloads and local-file matching | 601–922 |
+| 3.6 | ↳ Store purchase assistance | 923–1098 |
+| 3.7 | ↳ Local library, analysis and audio export | 1099–1455 |
+| 3.8 | ↳ Qt Quick desktop | 1456–2385 |
+| 4 | System context and data flow | 2386–2438 |
+| 4.1 | ↳ Context diagram | 2388–2415 |
+| 4.2 | ↳ Collection-to-library flow | 2416–2438 |
+| 5 | Repository layout and component ownership | 2439–2549 |
+| 5.1 | ↳ Entry, orchestration, and models | 2441–2456 |
+| 5.2 | ↳ Network and external-system adapters | 2457–2496 |
+| 5.3 | ↳ Persistence, local media, and UI | 2497–2549 |
+| 6 | Runtime architecture and environments | 2550–2809 |
+| 6.1 | ↳ Runtime and dependencies | 2552–2582 |
+| 6.2 | ↳ Concurrency and lifecycle | 2583–2756 |
+| 6.3 | ↳ Local paths and environment variables | 2757–2809 |
+| 7 | Data model and persistence | 2810–3084 |
+| 7.1 | ↳ Domain objects and identity | 2812–2852 |
+| 7.2 | ↳ SQLite schema and invariants | 2853–2979 |
+| 7.3 | ↳ Crate persistence and deletion | 2980–3011 |
+| 7.4 | ↳ Configuration and credential stores | 3012–3084 |
+| 8 | Public interfaces and contracts | 3085–3264 |
+| 8.1 | ↳ CLI arguments and exit behavior | 3087–3152 |
+| 8.2 | ↳ JSON and CSV summary input | 3153–3249 |
+| 8.3 | ↳ URL-opening contract | 3250–3264 |
+| 9 | Authentication and authorization | 3265–3375 |
+| 9.1 | ↳ SoundCloud authentication | 3267–3323 |
+| 9.2 | ↳ Gate action consent | 3324–3354 |
+| 9.3 | ↳ YouTube desktop authorization | 3355–3375 |
+| 10 | External integrations | 3376–4624 |
+| 10.1 | ↳ SoundCloud API and media | 3378–3449 |
+| 10.2 | ↳ Link hubs and download gates | 3450–3703 |
+| 10.2 · block | ↳ ↳ Hypeddit | 3473–3599 |
+| 10.2 · block | ↳ ↳ ToneDen | 3601–3665 |
+| 10.2 · block | ↳ ↳ Other resolvers | 3667–3683 |
+| 10.2 · block | ↳ ↳ Network-write boundary | 3685–3703 |
+| 10.3 | ↳ Browsers and clipboard | 3704–4426 |
+| 10.4 | ↳ Bandcamp and Beatport carts, Beatport playlists | 4427–4577 |
+| 10.5 | ↳ YouTube and YouTube Music playlist service | 4578–4624 |
+| 11 | Security requirements and threat model | 4625–4945 |
+| 11.1 | ↳ Untrusted URLs and SSRF boundary | 4627–4645 |
+| 11.2 | ↳ Secret and personal-data handling | 4646–4664 |
+| 11.3 | ↳ File and mutation safety | 4665–4710 |
+| 11.4 | ↳ Browser-extension trust boundary | 4711–4945 |
+| 12 | Privacy, lifecycle, and retention | 4946–5109 |
+| 12.1 | ↳ Data stored locally | 4948–5009 |
+| 12.2 | ↳ Data sent to third parties | 5010–5078 |
+| 12.3 | ↳ User-controlled deletion | 5079–5109 |
+| 13 | Failure behavior and current limitations | 5110–5315 |
+| 13.1 | ↳ Error isolation and reporting | 5112–5149 |
+| 13.2 | ↳ Confirmed limitations | 5150–5315 |
+| 14 | Verification, CI, and release | 5316–5582 |
+| 14.1 | ↳ Offline and live test suites | 5318–5412 |
+| 14.2 | ↳ Continuous integration and publishing | 5413–5565 |
+| 14.3 | ↳ Specification-map verification | 5566–5582 |
+| 15 | References | 5583–5634 |
+| 15.1 | ↳ Primary implementation evidence | 5585–5616 |
+| 15.2 | ↳ User and historical documentation | 5617–5634 |
 <!-- END GENERATED SECTION MAP -->
 
 ---
@@ -891,7 +891,10 @@ objects (§3.4) and excluding empty stream signatures. Each quarter must have
 a nonzero peak value unique in the envelope. New envelopes use the local
 decoder and the signature-bound local media cache. Without a distinctive
 envelope, a copy must instead preserve filename (ignoring case), byte size
-and modification time. Timing alone never establishes identity.
+and modification time. Only for this last rule, a valid SHA-256 from the old
+file's analysis must also match the candidate when both the analysis row and
+its saved result carry that file's signature. Retagged recordings can still
+match by waveform. Timing alone never establishes identity.
 
 The desktop backend's `assign_file` accepts one source track and an existing
 audio file supported by the local library. A folder `scan_owned` uses the
@@ -1098,7 +1101,8 @@ Track labels and store texts are rendered as literal text.
 The desktop sidebar (§3.8) lists playlists above a lazy folder explorer in two independently scrolling panes. A folder opens as 250-file pages; previous/next page controls
 appear under the sidebar only for folders above one page.
 Names load before metadata; no audio analysis or content hashing
-runs just because a directory is opened.
+runs just because a directory is opened. Reconciliation checks only direct
+children of a completely listed folder on the known volume.
 Local rows do not require a `LinkRecord`. Add to playlist creates a playlist from the selected rows or appends them to an existing destination.
 Local track hydration decodes the stored metadata once for both tag display
 and the fallback values for artist, BPM and key.
@@ -1226,7 +1230,10 @@ are batched at roughly 100 ms, with a final flush. Local playlist and folder pag
 reads fetch central metadata and analysis together in batches of up to 500
 distinct media IDs or paths. Changing view cancels the previous
 folder probe. Inaccessible entries are skipped independently. Local playback, artwork
-and waveform reuse probe metadata while the file signature matches. A selected symbolic link is refused before confirmation;
+and waveform reuse probe metadata while the file signature matches. Playback
+and prefetch of linked playlist tracks look up cached metadata by path on a
+worker and probe again if the cache is missing, incomplete or stale.
+A selected symbolic link is refused before confirmation;
 every confirmed file is revalidated before any is deleted, so a changed file or
 loaded/prefetched audio stops the batch with nothing removed. Deletion
 marks central media records unavailable and clears cached file mappings, while
@@ -2881,7 +2888,9 @@ Schema 2 additionally contains `media_files`, `media_analysis`, ordered
 `local_playlist_items`, `playlist_aliases`, `media_operations`, and `media_roots`.
 The optional `chromaprint` object in `media_files.metadata_json` caches base64-encoded
 local fingerprint words under `raw`. Older cached lookup results are ignored.
-A changed file signature invalidates the cache.
+A fresh probe during manual assignment preserves an existing fingerprint
+(including an empty result) for the same signature. A changed file signature
+invalidates the cache.
 Local playlist JSON keeps user edits while memberships refer to centrally stored
 file records. `Database.media_many(identity_only=True)` retrieves IDs, paths
 and signatures in batches of up to 500 without loading metadata or analysis.

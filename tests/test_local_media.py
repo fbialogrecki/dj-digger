@@ -275,6 +275,33 @@ def test_a_link_beside_its_file_is_one_row(tmp_path, db):
     assert [Path(t.local_path).name for t in tracks] == ['b.wav']
 
 
+@pytest.mark.parametrize('fingerprint', [{}, {'raw': 'YWJj'}])
+def test_register_owned_refreshes_probe_but_keeps_same_file_fingerprint(tmp_path, monkeypatch, fingerprint):
+    from dj_digger.services.library import LibraryService
+    from dj_digger.state import TrackState
+
+    state = TrackState(tmp_path / 'state.db')
+    service = LibraryService(state)
+    path = tmp_path / 'owned.wav'
+    path.touch()
+    track = LocalLibrary(state.db).register(path)
+    mark = signature(path)
+    assert state.db.update_media_metadata(track.local_id, mark, {'duration': 1, 'chromaprint': fingerprint})
+    monkeypatch.setattr('dj_digger.services.library.probe', lambda p, cancel: {'duration': 2, 'signature': signature(p)})
+    service.register_owned({'key': (path, mark)})
+    assert json.loads(state.db.media(track.local_id)['metadata_json']) == {
+        'duration': 2, 'signature': mark, 'chromaprint': fingerprint}
+    refreshed = {'duration': 2, 'chromaprint': {'raw': 'ZGVm'}}
+    assert state.db.update_media_metadata(track.local_id, mark, refreshed)
+    assert json.loads(state.db.media(track.local_id)['metadata_json']) == refreshed
+
+    path.write_bytes(b'changed')
+    service.register_owned({'key': (path, signature(path))})
+    assert 'chromaprint' not in json.loads(state.db.media(track.local_id)['metadata_json'])
+    assert not state.db.update_media_metadata(track.local_id, mark, {'chromaprint': fingerprint})
+    state.db.close()
+
+
 def test_reopening_a_folder_loads_cached_values_and_rechecks_changed_files(tmp_path, db, library, monkeypatch):
     stable, changed = tmp_path / 'a.wav', tmp_path / 'b.wav'
     stable.touch()
@@ -423,6 +450,20 @@ def test_unavailable_folder_retains_records(tmp_path, db):
     with pytest.raises(FileNotFoundError):
         local.page(tmp_path / 'unmounted')
     assert db.media(track.local_id)['available'] == 1
+
+
+@pytest.mark.parametrize('folder', [Path.cwd().anchor, '//server/share/', '音楽 %_🎧'])
+def test_directory_missing_only_marks_direct_children_on_same_volume(tmp_path, db, folder):
+    folder = tmp_path / folder
+    device = (1 << 64) - 1
+    files = [folder / 'missing.wav', folder / 'seen.wav', folder / 'sub' / 'nested.wav', folder / 'foreign.wav']
+    ids = [db.register_media(str(path), json.dumps([volume, i]))['id']
+           for i, (path, volume) in enumerate(zip(files, [device, device, device, 1]))]
+    before = db._executor.submit(lambda: db._conn.total_changes).result()
+    for _ in range(2):
+        db.mark_directory_missing(str(folder), {str(files[1])}, device)
+    assert db._executor.submit(lambda: db._conn.total_changes).result() == before + 1
+    assert [db.media(i)['available'] for i in ids] == [0, 1, 1, 1]
 
 
 def test_copy_resume_verifies_finished_files(tmp_path, db):

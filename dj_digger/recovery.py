@@ -24,6 +24,20 @@ def _distinct(peaks):
     return all(any(n and counts[n] == 1 for n in peaks[i:i + 256]) for i in range(0, 1024, 256))
 
 
+def _analysis_hash(row, signature):
+    if not row or row["signature"] != signature or row["analysis_signature"] != signature:
+        return None
+    try:
+        result = json.loads(row["result_json"])
+    except (TypeError, ValueError):
+        return None
+    if isinstance(result, dict) and result.get("signature") == signature:
+        digest = result.get("sha256")
+        if isinstance(digest, str) and re.fullmatch("[0-9a-f]{64}", digest):
+            return digest
+    return None
+
+
 def _exports(db, cancel):
     hashes = defaultdict(set)
     for row in db.completed_exports():
@@ -129,5 +143,11 @@ class History:
                     continue
             elif (identity and json.loads(item.signature)[2:4] == list(identity[2:])
                   and Path(old.path).name.casefold() == Path(item.path).name.casefold()):
-                hits.append(item)
+                # Only veto a metadata-only copy. Retagged audio can still match by waveform.
+                expected = _analysis_hash(self.rows.get(old.path), old.signature)
+                try:
+                    if not expected or self._digest(item) == expected:
+                        hits.append(item)
+                except (OSError, media.MediaError):
+                    continue
         return hits
